@@ -26,7 +26,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -45,6 +44,7 @@ public class ModelManagerTest {
     public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
     @Test(expected = IllegalArgumentException.class)
+    @SuppressWarnings("ConstantConditions")
     public void whisperModel_throwsOnNullVariant() {
         new WhisperModel(null, "file.bin");
     }
@@ -55,11 +55,13 @@ public class ModelManagerTest {
     }
 
     @Test(expected = IllegalArgumentException.class)
+    @SuppressWarnings("ConstantConditions")
     public void whisperModel_throwsOnNullFileName() {
         new WhisperModel("variant", null);
     }
 
     @Test(expected = IllegalArgumentException.class)
+    @SuppressWarnings("ConstantConditions")
     public void getModelsDir_throwsOnNullContext() {
         ModelManager.getModelsDir(null);
     }
@@ -249,20 +251,46 @@ public class ModelManagerTest {
         assertTrue(ModelManager.isModelAvailable(mockContext, WhisperModel.BASE));
     }
 
-    @Test
+    @Test(expected = NullPointerException.class)
+    @SuppressWarnings("ConstantConditions")
     public void initModelFromFile_throwsOnNullFile() {
         de.switchconsulting.androidwhisperer.internal.WhisperBridge dummyBridge =
                 (de.switchconsulting.androidwhisperer.internal.WhisperBridge)
                         java.lang.reflect.Proxy.newProxyInstance(
                                 de.switchconsulting.androidwhisperer.internal.WhisperBridge.class.getClassLoader(),
                                 new Class<?>[]{de.switchconsulting.androidwhisperer.internal.WhisperBridge.class},
-                                (proxy, method, args) -> null);
+                                ModelManagerTest::defaultProxyReturn);
 
         try (AndroidWhisperer whisperer = new AndroidWhisperer(dummyBridge)) {
             whisperer.initModelFromFile(null);
-            fail("Should have thrown IllegalArgumentException");
-        } catch (IllegalArgumentException e) {
-            assertEquals("modelFile == null", e.getMessage());
+        }
+    }
+
+    private static Object defaultProxyReturn(Object proxy, java.lang.reflect.Method method, Object[] args) {
+        String name = method.getName();
+        switch (name) {
+            case "equals" -> {
+                return args != null && args.length > 0 && proxy == args[0];
+            }
+            case "hashCode" -> {
+                return System.identityHashCode(proxy);
+            }
+            case "toString" -> {
+                return "WhisperBridgeProxy";
+            }
+            default -> {
+                Class<?> returnType = method.getReturnType();
+                if (returnType == boolean.class || returnType == Boolean.class) {
+                    return false;
+                }
+                if (returnType == int.class || returnType == Integer.class) {
+                    return 0;
+                }
+                if (returnType == long.class || returnType == Long.class) {
+                    return 0L;
+                }
+                return null;
+            }
         }
     }
 

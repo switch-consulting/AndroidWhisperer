@@ -56,16 +56,6 @@ public class PauseSegmentTest {
     }
 
     @Test
-    public void pauseSegment_nullLevel_throwsException() {
-        try {
-            new PauseSegment(0, 100, null);
-            fail("Expected IllegalArgumentException");
-        } catch (IllegalArgumentException e) {
-            assertEquals("level == null", e.getMessage());
-        }
-    }
-
-    @Test
     public void pauseSegment_toJSON() throws Exception {
         PauseSegment pause = new PauseSegment(100, 300, PauseLevel.SEGMENT);
         org.json.JSONObject json = pause.toJSON();

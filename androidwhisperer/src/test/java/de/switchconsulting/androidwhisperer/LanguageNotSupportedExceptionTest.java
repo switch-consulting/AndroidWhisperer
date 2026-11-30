@@ -21,6 +21,7 @@ import org.junit.Test;
 import java.util.Locale;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -34,13 +35,14 @@ public class LanguageNotSupportedExceptionTest {
         LanguageNotSupportedException ex = new LanguageNotSupportedException("Unsupported language");
         assertEquals("Unsupported language", ex.getMessage());
         assertNull(ex.getLocale());
-        assertTrue(ex instanceof TranscriptionException);
+        assertTrue(TranscriptionException.class.isAssignableFrom(LanguageNotSupportedException.class));
     }
 
     @Test
     public void constructor_withLocale_setsLocaleAndMessage() {
         LanguageNotSupportedException ex = new LanguageNotSupportedException(Locale.GERMAN);
         assertEquals(Locale.GERMAN, ex.getLocale());
+        assertNotNull(ex.getMessage());
         assertTrue(ex.getMessage().contains("de"));
     }
 

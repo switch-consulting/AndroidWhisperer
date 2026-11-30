@@ -28,7 +28,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 
 /**
  * Unit tests for {@link AudioRecorder}.
@@ -76,5 +75,15 @@ public class AudioRecorderTest {
         assertEquals(AudioRecorder.RecordTarget.FILE, recorder.getRecordTarget());
         assertEquals(file, recorder.getOutputFile());
         recorder.stopRecording();
+    }
+
+    @Test(expected = IOException.class)
+    public void startRecording_existingFileFailsToDelete_throwsIOException() throws Exception {
+        File file = temporaryFolder.newFile("test.pcm");
+        try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(file, "rw");
+             @SuppressWarnings("unused") java.nio.channels.FileLock lock = raf.getChannel().lock()) {
+            AudioRecorder recorder = new AudioRecorder();
+            recorder.startRecording(file);
+        }
     }
 }

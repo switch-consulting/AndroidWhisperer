@@ -22,7 +22,6 @@ import org.junit.Test;
 
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.List;
 import java.util.Locale;
 
 import static org.junit.Assert.assertEquals;
@@ -46,7 +45,7 @@ public class TranscriptionResultTest {
         assertEquals(2, tr.getItems().size());
         assertEquals(1, tr.getSegments().size());
 
-        TranscriptionResult nullSafe = new TranscriptionResult(null, null, null, (List<TranscriptionItem>) null);
+        TranscriptionResult nullSafe = new TranscriptionResult(null, null, null, null);
         assertEquals("", nullSafe.getText());
         assertNull(nullSafe.getLanguage());
         assertNull(nullSafe.getTranslatedLanguage());

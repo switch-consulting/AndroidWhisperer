@@ -52,8 +52,11 @@ public final class ModelManager {
      * Returns the internal storage directory where model files are saved.
      */
     @NonNull
-    @SuppressWarnings("ResultOfMethodCallIgnored")
+    @SuppressWarnings({"ResultOfMethodCallIgnored", "ConstantConditions"})
     public static File getModelsDir(@NonNull Context context) {
+        if (context == null) {
+            throw new IllegalArgumentException("context == null");
+        }
         File dir = new File(context.getFilesDir(), DEFAULT_MODELS_DIR);
         if (!dir.exists()) {
             dir.mkdirs();

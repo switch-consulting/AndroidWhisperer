@@ -111,10 +111,8 @@ public class AudioRecorder {
         this.target = recordTarget;
         if (target == RecordTarget.FILE) {
             this.outputFile = file;
-            if (outputFile != null && outputFile.exists()) {
-                if (!outputFile.delete()) {
-                    Log.w(TAG, "Failed to delete existing output file: " + outputFile.getAbsolutePath());
-                }
+            if (outputFile != null && outputFile.exists() && !outputFile.delete()) {
+                throw new IOException("Failed to delete existing output file: " + outputFile.getAbsolutePath());
             }
             this.memoryOutputStream = null;
         } else {

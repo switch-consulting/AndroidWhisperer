@@ -159,17 +159,18 @@ public class WhisperModel {
      * @param downloadSize expected download size in bytes, or -1 if unknown
      * @param supportedLocales list of supported locales, or null to auto-detect from variant
      */
+    @SuppressWarnings("ConstantConditions")
     public WhisperModel(
             @NonNull String variant,
             @NonNull String fileName,
             @Nullable URL downloadUrl,
             long downloadSize,
             @Nullable List<Locale> supportedLocales) {
-        if (variant.trim().isEmpty()) {
-            throw new IllegalArgumentException("variant is empty");
+        if (variant == null || variant.trim().isEmpty()) {
+            throw new IllegalArgumentException("variant cannot be null or empty");
         }
-        if (fileName.trim().isEmpty()) {
-            throw new IllegalArgumentException("fileName is empty");
+        if (fileName == null || fileName.trim().isEmpty()) {
+            throw new IllegalArgumentException("fileName cannot be null or empty");
         }
         this.variant = variant.trim();
         this.fileName = fileName.trim();

@@ -39,6 +39,7 @@ public class AudioUtilsTest {
     public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
     @Test
+    @SuppressWarnings("ConstantConditions")
     public void resample_nullInput_throwsException() {
         try {
             AudioUtils.resample(null, 16000, 16000);
@@ -90,6 +91,7 @@ public class AudioUtilsTest {
     }
 
     @Test
+    @SuppressWarnings("ConstantConditions")
     public void fromPcm16_nullInput_throwsException() {
         try {
             AudioUtils.fromPcm16(null, 0, 4, new float[2], 0, 16000, 1);
@@ -177,11 +179,16 @@ public class AudioUtilsTest {
     private File createValidWavFile(TemporaryFolder tempFolder) throws IOException {
         File file = tempFolder.newFile("test.wav");
         byte[] pcmData = new byte[320]; // 160 samples * 2 bytes
-        byte[] wavBytes = buildWavBytes(pcmData, 16000, 1, 16);
+        byte[] wavBytes = buildWavBytes(pcmData);
         Files.write(file.toPath(), wavBytes);
         return file;
     }
 
+    private byte[] buildWavBytes(byte[] pcmData) throws IOException {
+        return buildWavBytes(pcmData, 16000, 1, 16);
+    }
+
+    @SuppressWarnings("SameParameterValue")
     private byte[] buildWavBytes(byte[] pcmData, int sampleRate, int channels, int bitsPerSample) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         int dataSize = pcmData.length;

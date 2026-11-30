@@ -29,6 +29,7 @@ import de.switchconsulting.androidwhisperer.model.SegmentResult;
 import de.switchconsulting.androidwhisperer.model.TranscriptionResult;
 
 import java.io.File;
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -43,11 +44,42 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 /**
+ * Unit tests for {@link AndroidWhisperer}.
+ *
  * @author Dirk Schnelle-Walka
  */
 public class AndroidWhispererTest {
 
+    private static Object defaultProxyReturn(Object proxy, Method method, Object[] args) {
+        String name = method.getName();
+        switch (name) {
+            case "equals" -> {
+                return args != null && args.length > 0 && proxy == args[0];
+            }
+            case "hashCode" -> {
+                return System.identityHashCode(proxy);
+            }
+            case "toString" -> {
+                return "WhisperBridgeProxy";
+            }
+            default -> {
+                Class<?> returnType = method.getReturnType();
+                if (returnType == boolean.class || returnType == Boolean.class) {
+                    return false;
+                }
+                if (returnType == int.class || returnType == Integer.class) {
+                    return 0;
+                }
+                if (returnType == long.class || returnType == Long.class) {
+                    return 0L;
+                }
+                return null;
+            }
+        }
+    }
+
     @Test(expected = IllegalArgumentException.class)
+    @SuppressWarnings("resource")
     public void constructor_nullBridge_throws() {
         new AndroidWhisperer(null);
     }
@@ -57,18 +89,10 @@ public class AndroidWhispererTest {
         WhisperBridge initBridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    if (name.equals("whisper_init_from_file")) {
-                        return new Pointer(999L);
-                    } else if (name.equals("whisper_bridge_detect_language")) {
-                        return 0;
-                    } else if (name.equals("whisper_lang_str")) {
-                        return "en";
-                    } else if (name.equals("whisper_free")) {
-                        return null;
-                    }
-                    return null;
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_lang_str" -> "en";
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         try (AndroidWhisperer w = new AndroidWhisperer(initBridge)) {
@@ -83,41 +107,18 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    switch (name) {
-                        case "whisper_init_from_file":
-                            return new Pointer(999L);
-                        case "whisper_bridge_transcribe":
-                            return 0;
-                        case "whisper_full_n_segments":
-                            return 1;
-                        case "whisper_full_get_segment_t0":
-                            return 0L;
-                        case "whisper_full_get_segment_t1":
-                            return 100L;
-                        case "whisper_full_get_segment_text":
-                            return "Hello world";
-                        case "whisper_full_n_tokens":
-                            return 2;
-                        case "whisper_full_get_token_t0":
-                            int tokenIdx = (int) args[2];
-                            return tokenIdx == 0 ? 0L : 60L;
-                        case "whisper_full_get_token_t1":
-                            int tIdx = (int) args[2];
-                            return tIdx == 0 ? 30L : 90L;
-                        case "whisper_full_get_token_text":
-                            int ti = (int) args[2];
-                            return ti == 0 ? " Hello" : " world";
-                        case "whisper_bridge_detect_language":
-                            return 0;
-                        case "whisper_lang_str":
-                            return "en";
-                        case "whisper_free":
-                            return null;
-                        default:
-                            return null;
-                    }
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_full_n_segments" -> 1;
+                    case "whisper_full_get_segment_t0" -> 0L;
+                    case "whisper_full_get_segment_t1" -> 100L;
+                    case "whisper_full_get_segment_text" -> "Hello world";
+                    case "whisper_full_n_tokens" -> 2;
+                    case "whisper_full_get_token_t0" -> ((int) args[2]) == 0 ? 0L : 60L;
+                    case "whisper_full_get_token_t1" -> ((int) args[2]) == 0 ? 30L : 90L;
+                    case "whisper_full_get_token_text" -> ((int) args[2]) == 0 ? " Hello" : " world";
+                    case "whisper_lang_str" -> "en";
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
@@ -135,40 +136,25 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    switch (name) {
-                        case "whisper_init_from_file":
-                            return new Pointer(999L);
-                        case "whisper_bridge_transcribe_with_callback":
-                            WhisperSegmentCallback segCb = (WhisperSegmentCallback) args[8];
-                            WhisperProgressCallback progCb = (WhisperProgressCallback) args[9];
-                            if (segCb != null) {
-                                segCb.onNewSegment(0, "Incremental text", 0L, 500L, null);
-                            }
-                            if (progCb != null) {
-                                progCb.onProgress(50, null);
-                            }
-                            return 0;
-                        case "whisper_full_n_segments":
-                            return 1;
-                        case "whisper_full_get_segment_t0":
-                            return 0L;
-                        case "whisper_full_get_segment_t1":
-                            return 50L;
-                        case "whisper_full_get_segment_text":
-                            return "Incremental text";
-                        case "whisper_full_n_tokens":
-                            return 0;
-                        case "whisper_bridge_detect_language":
-                            return 0;
-                        case "whisper_lang_str":
-                            return "en";
-                        case "whisper_free":
-                            return null;
-                        default:
-                            return null;
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_bridge_transcribe_with_callback" -> {
+                        WhisperSegmentCallback segCb = (WhisperSegmentCallback) args[8];
+                        WhisperProgressCallback progCb = (WhisperProgressCallback) args[9];
+                        if (segCb != null) {
+                            segCb.onNewSegment(0, "Incremental text", 0L, 500L, null);
+                        }
+                        if (progCb != null) {
+                            progCb.onProgress(50, null);
+                        }
+                        yield 0;
                     }
+                    case "whisper_full_n_segments" -> 1;
+                    case "whisper_full_get_segment_t0" -> 0L;
+                    case "whisper_full_get_segment_t1" -> 50L;
+                    case "whisper_full_get_segment_text" -> "Incremental text";
+                    case "whisper_lang_str" -> "en";
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         AtomicBoolean segmentCalled = new AtomicBoolean(false);
@@ -214,16 +200,10 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    if (name.equals("whisper_init_from_file")) {
-                        return new Pointer(999L);
-                    } else if (name.equals("whisper_bridge_detect_language")) {
-                        return -1;
-                    } else if (name.equals("whisper_bridge_transcribe")) {
-                        return -1;
-                    }
-                    return null;
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_bridge_detect_language", "whisper_bridge_transcribe" -> -1;
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
@@ -240,16 +220,10 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    if (name.equals("whisper_init_from_file")) {
-                        return new Pointer(999L);
-                    } else if (name.equals("whisper_bridge_detect_language")) {
-                        return -1;
-                    } else if (name.equals("whisper_bridge_transcribe_with_callback")) {
-                        return -1;
-                    }
-                    return null;
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_bridge_detect_language", "whisper_bridge_transcribe_with_callback" -> -1;
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         AtomicBoolean errorCalled = new AtomicBoolean(false);
@@ -286,33 +260,18 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    switch (name) {
-                        case "whisper_init_from_file":
-                            return new Pointer(999L);
-                        case "whisper_is_multilingual":
-                            return 1;
-                        case "whisper_lang_id":
-                            return "de".equals(args[0]) ? 2 : -1;
-                        case "whisper_bridge_transcribe":
-                            passedLanguage.set((String) args[4]);
-                            return 0;
-                        case "whisper_full_n_segments":
-                            return 1;
-                        case "whisper_full_get_segment_t0":
-                            return 0L;
-                        case "whisper_full_get_segment_t1":
-                            return 100L;
-                        case "whisper_full_get_segment_text":
-                            return "Hallo Welt";
-                        case "whisper_full_n_tokens":
-                            return 0;
-                        case "whisper_free":
-                            return null;
-                        default:
-                            return null;
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_is_multilingual", "whisper_full_n_segments" -> 1;
+                    case "whisper_lang_id" -> "de".equals(args[0]) ? 2 : -1;
+                    case "whisper_bridge_transcribe" -> {
+                        passedLanguage.set((String) args[4]);
+                        yield 0;
                     }
+                    case "whisper_full_get_segment_t0" -> 0L;
+                    case "whisper_full_get_segment_t1" -> 100L;
+                    case "whisper_full_get_segment_text" -> "Hallo Welt";
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
@@ -336,31 +295,18 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    switch (name) {
-                        case "whisper_init_from_file":
-                            return new Pointer(999L);
-                        case "whisper_is_multilingual":
-                            return 0;
-                        case "whisper_bridge_transcribe":
-                            passedLanguage.set((String) args[4]);
-                            return 0;
-                        case "whisper_full_n_segments":
-                            return 1;
-                        case "whisper_full_get_segment_t0":
-                            return 0L;
-                        case "whisper_full_get_segment_t1":
-                            return 100L;
-                        case "whisper_full_get_segment_text":
-                            return "Hello world";
-                        case "whisper_full_n_tokens":
-                            return 0;
-                        case "whisper_free":
-                            return null;
-                        default:
-                            return null;
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_is_multilingual" -> 0;
+                    case "whisper_bridge_transcribe" -> {
+                        passedLanguage.set((String) args[4]);
+                        yield 0;
                     }
+                    case "whisper_full_n_segments" -> 1;
+                    case "whisper_full_get_segment_t0" -> 0L;
+                    case "whisper_full_get_segment_t1" -> 100L;
+                    case "whisper_full_get_segment_text" -> "Hello world";
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
@@ -382,14 +328,10 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    if ("whisper_init_from_file".equals(name)) {
-                        return new Pointer(999L);
-                    } else if ("whisper_is_multilingual".equals(name)) {
-                        return 0; // English only
-                    }
-                    return null;
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_is_multilingual" -> 0; // English only
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
@@ -403,6 +345,7 @@ public class AndroidWhispererTest {
             fail("Expected LanguageNotSupportedException");
         } catch (LanguageNotSupportedException e) {
             assertEquals(Locale.GERMAN, e.getLocale());
+            assertNotNull(e.getMessage());
             assertTrue(e.getMessage().contains("Language not supported"));
         }
     }
@@ -412,16 +355,11 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    if ("whisper_init_from_file".equals(name)) {
-                        return new Pointer(999L);
-                    } else if ("whisper_is_multilingual".equals(name)) {
-                        return 1;
-                    } else if ("whisper_lang_id".equals(name)) {
-                        return -1; // Unsupported
-                    }
-                    return null;
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_is_multilingual" -> 1;
+                    case "whisper_lang_id" -> -1; // Unsupported
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         Locale unsupportedLocale = new Locale("xyz");
@@ -436,6 +374,7 @@ public class AndroidWhispererTest {
             fail("Expected LanguageNotSupportedException");
         } catch (LanguageNotSupportedException e) {
             assertEquals(unsupportedLocale, e.getLocale());
+            assertNotNull(e.getMessage());
             assertTrue(e.getMessage().contains("Language not supported"));
         }
     }
@@ -445,14 +384,10 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    if ("whisper_init_from_file".equals(name)) {
-                        return new Pointer(999L);
-                    } else if ("whisper_is_multilingual".equals(name)) {
-                        return 1;
-                    }
-                    return null;
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_is_multilingual" -> 1;
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         Locale emptyLocale = new Locale("");
@@ -467,6 +402,7 @@ public class AndroidWhispererTest {
             fail("Expected LanguageNotSupportedException");
         } catch (LanguageNotSupportedException e) {
             assertEquals(emptyLocale, e.getLocale());
+            assertNotNull(e.getMessage());
             assertTrue(e.getMessage().contains("Language not supported"));
         }
     }
@@ -476,14 +412,10 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    if ("whisper_init_from_file".equals(name)) {
-                        return new Pointer(999L);
-                    } else if ("whisper_is_multilingual".equals(name)) {
-                        return 0; // English only
-                    }
-                    return null;
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_is_multilingual" -> 0; // English only
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         AtomicBoolean listenerNotified = new AtomicBoolean(false);
@@ -524,20 +456,10 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    if ("whisper_init_from_file".equals(name)) {
-                        return new Pointer(999L);
-                    } else if ("whisper_is_multilingual".equals(name)) {
-                        return 1;
-                    } else if ("whisper_bridge_transcribe".equals(name)) {
-                        return 0;
-                    } else if ("whisper_full_n_segments".equals(name)) {
-                        return 0;
-                    } else if ("whisper_free".equals(name)) {
-                        return null;
-                    }
-                    return null;
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_is_multilingual" -> 1;
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
@@ -557,26 +479,11 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    switch (name) {
-                        case "whisper_init_from_file":
-                            return new Pointer(999L);
-                        case "whisper_is_multilingual":
-                            return 1;
-                        case "whisper_lang_id":
-                            return "de".equals(args[0]) ? 2 : -1;
-                        case "whisper_bridge_transcribe":
-                            return 0;
-                        case "whisper_bridge_transcribe_with_callback":
-                            return 0;
-                        case "whisper_full_n_segments":
-                            return 0;
-                        case "whisper_free":
-                            return null;
-                        default:
-                            return null;
-                    }
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_is_multilingual" -> 1;
+                    case "whisper_lang_id" -> "de".equals(args[0]) ? 2 : -1;
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         AtomicBoolean languageDetectedCalled = new AtomicBoolean(false);
@@ -618,32 +525,14 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    switch (name) {
-                        case "whisper_init_from_file":
-                            return new Pointer(999L);
-                        case "whisper_bridge_transcribe":
-                            return 0;
-                        case "whisper_full_n_segments":
-                            return 1;
-                        case "whisper_full_get_segment_t0":
-                            return 0L;
-                        case "whisper_full_get_segment_t1":
-                            return 100L;
-                        case "whisper_full_get_segment_text":
-                            return "Async hello";
-                        case "whisper_bridge_detect_language":
-                            return 0;
-                        case "whisper_lang_str":
-                            return "en";
-                        case "whisper_free":
-                            return null;
-                        default:
-                            if (method.getReturnType() == int.class) return 0;
-                            if (method.getReturnType() == long.class) return 0L;
-                            return null;
-                    }
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_full_n_segments" -> 1;
+                    case "whisper_full_get_segment_t0" -> 0L;
+                    case "whisper_full_get_segment_t1" -> 100L;
+                    case "whisper_full_get_segment_text" -> "Async hello";
+                    case "whisper_lang_str" -> "en";
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
@@ -659,32 +548,14 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    switch (name) {
-                        case "whisper_init_from_file":
-                            return new Pointer(999L);
-                        case "whisper_bridge_transcribe":
-                            return 0;
-                        case "whisper_full_n_segments":
-                            return 1;
-                        case "whisper_full_get_segment_t0":
-                            return 0L;
-                        case "whisper_full_get_segment_t1":
-                            return 100L;
-                        case "whisper_full_get_segment_text":
-                            return "Custom Executor hello";
-                        case "whisper_bridge_detect_language":
-                            return 0;
-                        case "whisper_lang_str":
-                            return "en";
-                        case "whisper_free":
-                            return null;
-                        default:
-                            if (method.getReturnType() == int.class) return 0;
-                            if (method.getReturnType() == long.class) return 0L;
-                            return null;
-                    }
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_full_n_segments" -> 1;
+                    case "whisper_full_get_segment_t0" -> 0L;
+                    case "whisper_full_get_segment_t1" -> 100L;
+                    case "whisper_full_get_segment_text" -> "Custom Executor hello";
+                    case "whisper_lang_str" -> "en";
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
@@ -707,34 +578,14 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    switch (name) {
-                        case "whisper_init_from_file":
-                            return new Pointer(999L);
-                        case "whisper_bridge_transcribe":
-                            return 0;
-                        case "whisper_full_n_segments":
-                            return 1;
-                        case "whisper_full_get_segment_t0":
-                            return 0L;
-                        case "whisper_full_get_segment_t1":
-                            return 100L;
-                        case "whisper_full_get_segment_text":
-                            return "Async stream hello";
-                        case "whisper_bridge_detect_language":
-                            return 0;
-                        case "whisper_lang_str":
-                            return "en";
-                        case "whisper_is_multilingual":
-                            return 1;
-                        case "whisper_free":
-                            return null;
-                        default:
-                            if (method.getReturnType() == int.class) return 0;
-                            if (method.getReturnType() == long.class) return 0L;
-                            return null;
-                    }
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_full_n_segments", "whisper_is_multilingual" -> 1;
+                    case "whisper_full_get_segment_t0" -> 0L;
+                    case "whisper_full_get_segment_t1" -> 100L;
+                    case "whisper_full_get_segment_text" -> "Async stream hello";
+                    case "whisper_lang_str" -> "en";
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
@@ -752,34 +603,14 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    switch (name) {
-                        case "whisper_init_from_file":
-                            return new Pointer(999L);
-                        case "whisper_bridge_transcribe":
-                            return 0;
-                        case "whisper_full_n_segments":
-                            return 1;
-                        case "whisper_full_get_segment_t0":
-                            return 0L;
-                        case "whisper_full_get_segment_t1":
-                            return 100L;
-                        case "whisper_full_get_segment_text":
-                            return "Custom Executor stream hello";
-                        case "whisper_bridge_detect_language":
-                            return 0;
-                        case "whisper_lang_str":
-                            return "en";
-                        case "whisper_is_multilingual":
-                            return 1;
-                        case "whisper_free":
-                            return null;
-                        default:
-                            if (method.getReturnType() == int.class) return 0;
-                            if (method.getReturnType() == long.class) return 0L;
-                            return null;
-                    }
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_full_n_segments", "whisper_is_multilingual" -> 1;
+                    case "whisper_full_get_segment_t0" -> 0L;
+                    case "whisper_full_get_segment_t1" -> 100L;
+                    case "whisper_full_get_segment_text" -> "Custom Executor stream hello";
+                    case "whisper_lang_str" -> "en";
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
@@ -804,7 +635,7 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> null);
+                AndroidWhispererTest::defaultProxyReturn);
 
         AndroidWhisperer w = new AndroidWhisperer(bridge);
         w.close();
@@ -824,15 +655,13 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    if (name.equals("whisper_init_from_file")) {
-                        return new Pointer(1234L);
-                    } else if (name.equals("whisper_free")) {
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(1234L);
+                    case "whisper_free" -> {
                         freeCount.incrementAndGet();
-                        return null;
+                        yield null;
                     }
-                    return null;
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         AndroidWhisperer w = new AndroidWhisperer(bridge);
@@ -851,15 +680,13 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    if (name.equals("whisper_init_from_file")) {
-                        return new Pointer(1234L);
-                    } else if (name.equals("whisper_free")) {
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(1234L);
+                    case "whisper_free" -> {
                         freeCount.incrementAndGet();
-                        return null;
+                        yield null;
                     }
-                    return null;
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
@@ -876,37 +703,14 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    switch (name) {
-                        case "whisper_init_from_file":
-                            return new Pointer(999L);
-                        case "whisper_is_multilingual":
-                            return 1;
-                        case "whisper_lang_id":
-                            return "de".equals(args[0]) ? 2 : -1;
-                        case "whisper_bridge_transcribe":
-                            return 0;
-                        case "whisper_full_n_segments":
-                            return 1;
-                        case "whisper_full_get_segment_t0":
-                            return 0L;
-                        case "whisper_full_get_segment_t1":
-                            return 100L;
-                        case "whisper_full_get_segment_text":
-                            return "Hello";
-                        case "whisper_full_n_tokens":
-                            return 0;
-                        case "whisper_free":
-                            return null;
-                        default:
-                            if ("toString".equals(method.getName())) return "WhisperBridgeProxy";
-                            if ("equals".equals(method.getName())) return args.length > 0 && proxy == args[0];
-                            if ("hashCode".equals(method.getName())) return System.identityHashCode(proxy);
-                            if (method.getReturnType() == int.class) return 0;
-                            if (method.getReturnType() == long.class) return 0L;
-                            return null;
-                    }
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_is_multilingual", "whisper_full_n_segments" -> 1;
+                    case "whisper_lang_id" -> "de".equals(args[0]) ? 2 : -1;
+                    case "whisper_full_get_segment_t0" -> 0L;
+                    case "whisper_full_get_segment_t1" -> 100L;
+                    case "whisper_full_get_segment_text" -> "Hello";
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
@@ -926,37 +730,14 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> {
-                    String name = method.getName();
-                    switch (name) {
-                        case "whisper_init_from_file":
-                            return new Pointer(999L);
-                        case "whisper_is_multilingual":
-                            return 1;
-                        case "whisper_lang_id":
-                            return "de".equals(args[0]) ? 2 : -1;
-                        case "whisper_bridge_transcribe":
-                            return 0;
-                        case "whisper_full_n_segments":
-                            return 1;
-                        case "whisper_full_get_segment_t0":
-                            return 0L;
-                        case "whisper_full_get_segment_t1":
-                            return 100L;
-                        case "whisper_full_get_segment_text":
-                            return "Hallo";
-                        case "whisper_full_n_tokens":
-                            return 0;
-                        case "whisper_free":
-                            return null;
-                        default:
-                            if ("toString".equals(method.getName())) return "WhisperBridgeProxy";
-                            if ("equals".equals(method.getName())) return args.length > 0 && proxy == args[0];
-                            if ("hashCode".equals(method.getName())) return System.identityHashCode(proxy);
-                            if (method.getReturnType() == int.class) return 0;
-                            if (method.getReturnType() == long.class) return 0L;
-                            return null;
-                    }
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_is_multilingual", "whisper_full_n_segments" -> 1;
+                    case "whisper_lang_id" -> "de".equals(args[0]) ? 2 : -1;
+                    case "whisper_full_get_segment_t0" -> 0L;
+                    case "whisper_full_get_segment_t1" -> 100L;
+                    case "whisper_full_get_segment_text" -> "Hallo";
+                    default -> defaultProxyReturn(proxy, method, args);
                 });
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
