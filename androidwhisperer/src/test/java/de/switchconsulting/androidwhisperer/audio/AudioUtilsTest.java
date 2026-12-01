@@ -81,6 +81,19 @@ public class AudioUtilsTest {
     }
 
     @Test
+    public void writeWav_and_readWav_roundTrip() throws Exception {
+        File file = temporaryFolder.newFile("test.wav");
+        byte[] pcmData = new byte[]{0, 0, (byte) 0xff, 0x7f};
+        AudioUtils.writeWav(file, pcmData);
+
+        float[] samples = AudioUtils.readWav(file);
+        assertNotNull(samples);
+        assertEquals(2, samples.length);
+        assertEquals(0.0f, samples[0], 0.001f);
+        assertEquals(0.9999f, samples[1], 0.001f);
+    }
+
+    @Test
     public void resample_upAndDown() {
         float[] input = new float[]{0f, 1f, 0f};
         float[] up = AudioUtils.resample(input, 8000, 16000);

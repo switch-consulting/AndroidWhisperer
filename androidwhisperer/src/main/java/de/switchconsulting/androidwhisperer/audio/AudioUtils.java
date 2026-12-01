@@ -63,6 +63,77 @@ public final class AudioUtils {
         return outSamples;
     }
 
+    /**
+     * Writes 16-bit PCM audio bytes to a target File formatted as a standard 16 kHz mono WAV file.
+     *
+     * @param outputFile target file
+     * @param pcm16Bytes raw PCM16 little-endian byte array
+     * @throws IOException if writing to the file fails
+     */
+    public static void writeWav(@NonNull File outputFile, @NonNull byte[] pcm16Bytes) throws IOException {
+        writeWav(outputFile, pcm16Bytes, TARGET_SAMPLE_RATE, 1);
+    }
+
+    /**
+     * Writes 16-bit PCM audio bytes to a target File formatted as a standard WAV file.
+     *
+     * @param outputFile target file
+     * @param pcm16Bytes raw PCM16 little-endian byte array
+     * @param sampleRate sample rate in Hz (e.g., 16000)
+     * @param channels number of channels (e.g., 1 for mono)
+     * @throws IOException if writing to the file fails
+     */
+    public static void writeWav(@NonNull File outputFile, @NonNull byte[] pcm16Bytes, int sampleRate, int channels) throws IOException {
+        byte[] header = buildWavHeader(pcm16Bytes.length, sampleRate, channels, 16);
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(outputFile)) {
+            out.write(header);
+            out.write(pcm16Bytes);
+        }
+    }
+
+    /**
+     * Builds a 44-byte RIFF/WAVE header for PCM16 audio.
+     *
+     * @param pcmDataLength length of PCM audio payload in bytes
+     * @param sampleRate sample rate in Hz
+     * @param channels number of audio channels
+     * @param bitsPerSample bits per sample (16 for PCM16)
+     * @return 44-byte array containing the WAV header
+     */
+    @NonNull
+    public static byte[] buildWavHeader(int pcmDataLength, int sampleRate, int channels, int bitsPerSample) {
+        int totalDataLen = pcmDataLength + 36;
+        int byteRate = sampleRate * channels * (bitsPerSample / 8);
+
+        byte[] header = new byte[44];
+        header[0] = 'R'; header[1] = 'I'; header[2] = 'F'; header[3] = 'F';
+        header[4] = (byte) (totalDataLen & 0xff);
+        header[5] = (byte) ((totalDataLen >> 8) & 0xff);
+        header[6] = (byte) ((totalDataLen >> 16) & 0xff);
+        header[7] = (byte) ((totalDataLen >> 24) & 0xff);
+        header[8] = 'W'; header[9] = 'A'; header[10] = 'V'; header[11] = 'E';
+        header[12] = 'f'; header[13] = 'm'; header[14] = 't'; header[15] = ' ';
+        header[16] = 16; header[17] = 0; header[18] = 0; header[19] = 0; // Subchunk1Size = 16
+        header[20] = 1; header[21] = 0; // AudioFormat = 1 (PCM)
+        header[22] = (byte) channels; header[23] = 0;
+        header[24] = (byte) (sampleRate & 0xff);
+        header[25] = (byte) ((sampleRate >> 8) & 0xff);
+        header[26] = (byte) ((sampleRate >> 16) & 0xff);
+        header[27] = (byte) ((sampleRate >> 24) & 0xff);
+        header[28] = (byte) (byteRate & 0xff);
+        header[29] = (byte) ((byteRate >> 8) & 0xff);
+        header[30] = (byte) ((byteRate >> 16) & 0xff);
+        header[31] = (byte) ((byteRate >> 24) & 0xff);
+        header[32] = (byte) (channels * (bitsPerSample / 8)); header[33] = 0; // BlockAlign
+        header[34] = (byte) bitsPerSample; header[35] = 0; // BitsPerSample
+        header[36] = 'd'; header[37] = 'a'; header[38] = 't'; header[39] = 'a';
+        header[40] = (byte) (pcmDataLength & 0xff);
+        header[41] = (byte) ((pcmDataLength >> 8) & 0xff);
+        header[42] = (byte) ((pcmDataLength >> 16) & 0xff);
+        header[43] = (byte) ((pcmDataLength >> 24) & 0xff);
+        return header;
+    }
+
     private static byte[] readAllBytes(File file) throws IOException {
         try (InputStream in = new FileInputStream(file);
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {

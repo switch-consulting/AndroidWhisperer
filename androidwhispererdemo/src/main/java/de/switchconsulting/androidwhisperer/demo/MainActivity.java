@@ -34,7 +34,6 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
 import java.io.File;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -320,7 +319,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void startRecording() {
         try {
-            audioRecorder.startRecording();
+            audioRecorder.startRecordingWav(getCacheDir(), "recorded_audio.wav");
             isRecording = true;
             spinnerModel.setEnabled(false);
             spinnerLanguage.setEnabled(false);
@@ -342,17 +341,8 @@ public class MainActivity extends AppCompatActivity {
         tvStatus.setText(R.string.status_transcribing);
         tvResults.setText(getString(R.string.transcribing_audio_with_model, selectedModel.getVariant()));
 
-        InputStream pcmStream;
-        try {
-            pcmStream = audioRecorder.getPcmInputStream();
-            if (pcmStream.available() == 0) {
-                spinnerModel.setEnabled(true);
-                spinnerLanguage.setEnabled(true);
-                tvStatus.setText(R.string.status_ready);
-                tvResults.setText(R.string.error_no_audio_recorded);
-                return;
-            }
-        } catch (Exception e) {
+        File wavFile = audioRecorder.getOutputFile();
+        if (wavFile == null || !wavFile.exists() || wavFile.length() <= 44) {
             spinnerModel.setEnabled(true);
             spinnerLanguage.setEnabled(true);
             tvStatus.setText(R.string.status_ready);
@@ -360,7 +350,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        TranscriptionManager.transcribeAudio(this, selectedModel, selectedLocale, pcmStream, new TranscriptionCallback() {
+        TranscriptionManager.transcribeAudio(this, selectedModel, selectedLocale, wavFile, new TranscriptionCallback() {
             @Override
             public void onNewSegment(final SegmentResult segment, final String accumulatedTranscript) {
                 runOnUiThread(() -> tvResults.setText(getString(R.string.live_transcription_header, selectedModel.getVariant(), accumulatedTranscript)));
@@ -397,22 +387,18 @@ public class MainActivity extends AppCompatActivity {
                     List<TranscriptionItem> items = result.getItems();
                     if (!items.isEmpty()) {
                         for (TranscriptionItem item : items) {
-                            if (item instanceof SegmentResult) {
-                                SegmentResult seg = (SegmentResult) item;
+                            if (item instanceof SegmentResult seg) {
                                 sb.append("[Segment] ").append(seg.getStartMs()).append("ms - ").append(seg.getEndMs()).append("ms: ")
                                         .append(seg.getText()).append("\n");
                                 for (TranscriptionItem subItem : seg.getItems()) {
-                                    if (subItem instanceof TokenResult) {
-                                        TokenResult tok = (TokenResult) subItem;
+                                    if (subItem instanceof TokenResult tok) {
                                         sb.append("  [Token] ").append(tok.getStartMs()).append("ms - ").append(tok.getEndMs()).append("ms: '")
                                                 .append(tok.getText()).append("'\n");
-                                    } else if (subItem instanceof PauseSegment) {
-                                        PauseSegment pause = (PauseSegment) subItem;
+                                    } else if (subItem instanceof PauseSegment pause) {
                                         sb.append("  [Pause] ").append(pause.getDurationMs()).append("ms at ").append(pause.getStartMs()).append("ms\n");
                                     }
                                 }
-                            } else if (item instanceof PauseSegment) {
-                                PauseSegment pause = (PauseSegment) item;
+                            } else if (item instanceof PauseSegment pause) {
                                 sb.append("[Pause] ").append(pause.getDurationMs()).append("ms at ").append(pause.getStartMs()).append("ms\n");
                             }
                         }

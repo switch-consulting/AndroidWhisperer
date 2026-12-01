@@ -24,7 +24,6 @@ import androidx.annotation.NonNull;
 import org.json.JSONException;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.InputStream;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -66,14 +65,32 @@ public class TranscriptionManager {
         transcribeAudio(context, model, null, pcmFile, callback);
     }
 
-    public static void transcribeAudio(final Context context, final WhisperModel model, final Locale locale, final File pcmFile, final TranscriptionCallback callback) {
-        try {
-            transcribeAudio(context, model, locale, new FileInputStream(pcmFile), callback);
-        } catch (Exception e) {
+    public static void transcribeAudio(final Context context, final WhisperModel model, final Locale locale, final File audioFile, final TranscriptionCallback callback) {
+        WhisperModel selectedModel = (model != null) ? model : WhisperModel.TINY;
+        if (!ModelManager.isModelAvailable(context, selectedModel)) {
             if (callback != null) {
-                callback.onError(e);
+                callback.onError(new WhisperModelNotAvailable("Whisper model '" + selectedModel.getVariant() + "' is not available."));
             }
+            return;
         }
+
+        CompletableFuture.supplyAsync(() -> {
+            try (AndroidWhisperer whisperer = new AndroidWhisperer()) {
+                if (callback != null) {
+                    attachListener(whisperer, callback);
+                }
+                whisperer.init(context, selectedModel);
+
+                AndroidWhispererOptions options = AndroidWhispererOptions.defaults()
+                        .withPauseMode(PauseMode.BOTH)
+                        .withSegmentPauseThresholdMs(300)
+                        .withTokenPauseThresholdMs(100)
+                        .withLocale(locale);
+                return whisperer.transcribe(audioFile, options);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        }).whenComplete((result, throwable) -> handleCompletion(result, throwable, callback));
     }
 
     public static void transcribeAudio(final Context context, final WhisperModel model, final Locale locale, final InputStream audioStream, final TranscriptionCallback callback) {
@@ -88,42 +105,7 @@ public class TranscriptionManager {
         CompletableFuture.supplyAsync(() -> {
             try (AndroidWhisperer whisperer = new AndroidWhisperer()) {
                 if (callback != null) {
-                    whisperer.addListener(new TranscriptionListener() {
-                        @Override
-                        public void onNewSegment(@NonNull SegmentResult segment, @NonNull String accumulatedTranscript) {
-                            try {
-                                Log.d(TAG, "New segment JSON: " + segment.toJSON());
-                            } catch (JSONException e) {
-                                Log.e(TAG, "Failed to serialize segment to JSON", e);
-                            }
-                            callback.onNewSegment(segment, accumulatedTranscript);
-                        }
-
-                        @Override
-                        public void onProgress(int progressPercent) {
-                            callback.onProgress(progressPercent);
-                        }
-
-                        @Override
-                        public void onError(@NonNull TranscriptionException exception) {
-                            callback.onError(exception);
-                        }
-
-                        @Override
-                        public void onLanguageDetected(@NonNull Locale detectedLocale) {
-                            callback.onLanguageDetected(detectedLocale);
-                        }
-
-                        @Override
-                        public void onTranscriptionCompleted(@NonNull TranscriptionResult result) {
-                            try {
-                                Log.d(TAG, "Transcription result JSON: " + result.toJSON());
-                            } catch (JSONException e) {
-                                Log.e(TAG, "Failed to serialize transcription result to JSON", e);
-                            }
-                            callback.onTranscriptionCompleted(result);
-                        }
-                    });
+                    attachListener(whisperer, callback);
                 }
                 whisperer.init(context, selectedModel);
 
@@ -136,18 +118,59 @@ public class TranscriptionManager {
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
-        }).whenComplete((result, throwable) -> {
-            if (throwable != null) {
-                Throwable cause = throwable.getCause() != null ? throwable.getCause() : throwable;
-                Log.e(TAG, "Transcription failed", cause);
-                if (callback != null) {
-                    callback.onError(cause instanceof Exception ? (Exception) cause : new Exception(cause));
+        }).whenComplete((result, throwable) -> handleCompletion(result, throwable, callback));
+    }
+
+    private static void attachListener(AndroidWhisperer whisperer, TranscriptionCallback callback) {
+        whisperer.addListener(new TranscriptionListener() {
+            @Override
+            public void onNewSegment(@NonNull SegmentResult segment, @NonNull String accumulatedTranscript) {
+                try {
+                    Log.d(TAG, "New segment JSON: " + segment.toJSON());
+                } catch (JSONException e) {
+                    Log.e(TAG, "Failed to serialize segment to JSON", e);
                 }
-            } else {
-                if (callback != null) {
-                    callback.onSuccess(result);
+                callback.onNewSegment(segment, accumulatedTranscript);
+            }
+
+            @Override
+            public void onProgress(int progressPercent) {
+                callback.onProgress(progressPercent);
+            }
+
+            @Override
+            public void onError(@NonNull TranscriptionException exception) {
+                callback.onError(exception);
+            }
+
+            @Override
+            public void onLanguageDetected(@NonNull Locale detectedLocale) {
+                callback.onLanguageDetected(detectedLocale);
+            }
+
+            @Override
+            public void onTranscriptionCompleted(@NonNull TranscriptionResult result) {
+                try {
+                    Log.d(TAG, "Transcription result JSON: " + result.toJSON());
+                } catch (JSONException e) {
+                    Log.e(TAG, "Failed to serialize transcription result to JSON", e);
                 }
+                callback.onTranscriptionCompleted(result);
             }
         });
+    }
+
+    private static void handleCompletion(TranscriptionResult result, Throwable throwable, TranscriptionCallback callback) {
+        if (throwable != null) {
+            Throwable cause = throwable.getCause() != null ? throwable.getCause() : throwable;
+            Log.e(TAG, "Transcription failed", cause);
+            if (callback != null) {
+                callback.onError(cause instanceof Exception ? (Exception) cause : new Exception(cause));
+            }
+        } else {
+            if (callback != null) {
+                callback.onSuccess(result);
+            }
+        }
     }
 }

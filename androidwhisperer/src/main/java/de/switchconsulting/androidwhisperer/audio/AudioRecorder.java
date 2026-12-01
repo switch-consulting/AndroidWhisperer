@@ -55,8 +55,10 @@ public class AudioRecorder {
     public enum RecordTarget {
         /** Audio is recorded directly into an in-memory RAM byte array (zero disk I/O). */
         MEMORY,
-        /** Audio is recorded into a physical File on disk. */
-        FILE
+        /** Audio is recorded into a physical File on disk as raw PCM16. */
+        FILE,
+        /** Audio is recorded into a physical File on disk as a standard WAV file. */
+        WAV_FILE
     }
 
     private AudioRecord audioRecord;
@@ -81,7 +83,7 @@ public class AudioRecorder {
     }
 
     /**
-     * Starts recording audio into a specified physical file.
+     * Starts recording audio into a specified physical file as raw PCM16.
      *
      * @param outputFile target file where PCM data will be written
      * @throws IOException if AudioRecord fails to initialize or file cannot be prepared
@@ -91,7 +93,7 @@ public class AudioRecorder {
     }
 
     /**
-     * Starts recording audio into a file within the specified directory.
+     * Starts recording audio into a file within the specified directory as raw PCM16.
      *
      * @param outputDir directory to store the recorded file
      * @param fileName file name for the recorded file
@@ -102,6 +104,28 @@ public class AudioRecorder {
         startRecording(targetFile);
     }
 
+    /**
+     * Starts recording audio into a specified physical file formatted as a standard WAV file.
+     *
+     * @param outputFile target file where WAV data will be written
+     * @throws IOException if AudioRecord fails to initialize or file cannot be prepared
+     */
+    public synchronized void startRecordingWav(@NonNull File outputFile) throws IOException {
+        startRecordingInternal(RecordTarget.WAV_FILE, outputFile);
+    }
+
+    /**
+     * Starts recording audio into a file within the specified directory formatted as a standard WAV file.
+     *
+     * @param outputDir directory to store the recorded file
+     * @param fileName file name for the recorded WAV file
+     * @throws IOException if AudioRecord fails to initialize or file cannot be prepared
+     */
+    public synchronized void startRecordingWav(@NonNull File outputDir, @NonNull String fileName) throws IOException {
+        File targetFile = new File(outputDir, fileName);
+        startRecordingWav(targetFile);
+    }
+
     @SuppressLint({"MissingPermission", "ResultOfMethodCallIgnored"})
     private void startRecordingInternal(RecordTarget recordTarget, @Nullable File file) throws IOException {
         if (isRecording) {
@@ -109,7 +133,7 @@ public class AudioRecorder {
         }
 
         this.target = recordTarget;
-        if (target == RecordTarget.FILE) {
+        if (target == RecordTarget.FILE || target == RecordTarget.WAV_FILE) {
             this.outputFile = file;
             if (outputFile != null && outputFile.exists() && !outputFile.delete()) {
                 throw new IOException("Failed to delete existing output file: " + outputFile.getAbsolutePath());
@@ -149,8 +173,12 @@ public class AudioRecorder {
         byte[] data = new byte[512];
 
         try {
-            if (target == RecordTarget.FILE && outputFile != null) {
+            if ((target == RecordTarget.FILE || target == RecordTarget.WAV_FILE) && outputFile != null) {
                 try (FileOutputStream os = new FileOutputStream(outputFile)) {
+                    if (target == RecordTarget.WAV_FILE) {
+                        // Write placeholder 44-byte WAV header
+                        os.write(new byte[44]);
+                    }
                     writeToStream(os, data);
                 }
             } else if (memoryOutputStream != null) {
@@ -198,7 +226,23 @@ public class AudioRecorder {
             recordingThread = null;
         }
 
+        if (target == RecordTarget.WAV_FILE && outputFile != null && outputFile.exists()) {
+            finalizeWavHeader(outputFile);
+        }
+
         Log.d(TAG, "Recording stopped.");
+    }
+
+    private void finalizeWavHeader(File file) {
+        long fileLength = file.length();
+        int pcmDataLength = (int) Math.max(0, fileLength - 44);
+        byte[] header = AudioUtils.buildWavHeader(pcmDataLength, SAMPLE_RATE, 1, 16);
+        try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(file, "rw")) {
+            raf.seek(0);
+            raf.write(header);
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to write WAV header", e);
+        }
     }
 
     /** Checks whether recording is currently active. */

@@ -43,12 +43,18 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import org.junit.Rule;
+import org.junit.rules.TemporaryFolder;
+
 /**
  * Unit tests for {@link AndroidWhisperer}.
  *
  * @author Dirk Schnelle-Walka
  */
 public class AndroidWhispererTest {
+
+    @Rule
+    public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
     private static Object defaultProxyReturn(Object proxy, Method method, Object[] args) {
         String name = method.getName();
@@ -627,6 +633,31 @@ public class AndroidWhispererTest {
             assertNotNull(result);
             assertEquals("Custom Executor stream hello", result.getText());
             assertTrue(executedOnCustom.get());
+        }
+    }
+
+    @Test
+    public void transcribe_file_success() throws Exception {
+        WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
+                WhisperBridge.class.getClassLoader(),
+                new Class<?>[]{WhisperBridge.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_full_n_segments", "whisper_is_multilingual" -> 1;
+                    case "whisper_full_get_segment_t0" -> 0L;
+                    case "whisper_full_get_segment_t1" -> 100L;
+                    case "whisper_full_get_segment_text" -> "File hello";
+                    case "whisper_lang_str" -> "en";
+                    default -> defaultProxyReturn(proxy, method, args);
+                });
+
+        try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
+            w.initModelFromFile(new File("dummy.bin"));
+            File wavFile = temporaryFolder.newFile("sample.wav");
+            de.switchconsulting.androidwhisperer.audio.AudioUtils.writeWav(wavFile, new byte[320]);
+            TranscriptionResult result = w.transcribe(wavFile);
+            assertNotNull(result);
+            assertEquals("File hello", result.getText());
         }
     }
 

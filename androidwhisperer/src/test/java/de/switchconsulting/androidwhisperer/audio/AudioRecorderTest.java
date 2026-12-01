@@ -77,6 +77,19 @@ public class AudioRecorderTest {
         recorder.stopRecording();
     }
 
+    @Test
+    public void getOutputFile_whenWavFileTarget_returnsTargetFile() {
+        File file = new File(temporaryFolder.getRoot(), "test.wav");
+        AudioRecorder recorder = new AudioRecorder();
+        try {
+            recorder.startRecordingWav(file);
+        } catch (Exception ignored) {
+        }
+        assertEquals(AudioRecorder.RecordTarget.WAV_FILE, recorder.getRecordTarget());
+        assertEquals(file, recorder.getOutputFile());
+        recorder.stopRecording();
+    }
+
     @Test(expected = IOException.class)
     public void startRecording_existingFileFailsToDelete_throwsIOException() throws Exception {
         File file = temporaryFolder.newFile("test.pcm");
