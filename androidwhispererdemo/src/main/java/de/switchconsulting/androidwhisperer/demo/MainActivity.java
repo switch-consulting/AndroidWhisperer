@@ -41,7 +41,7 @@ import java.util.Locale;
 import de.switchconsulting.androidwhisperer.ModelDownloadListener;
 import de.switchconsulting.androidwhisperer.ModelManager;
 import de.switchconsulting.androidwhisperer.WhisperModel;
-import de.switchconsulting.androidwhisperer.audio.AudioRecorder;
+import de.switchconsulting.androidwhisperer.audio.WavFileAudioRecorder;
 import de.switchconsulting.androidwhisperer.model.PauseSegment;
 import de.switchconsulting.androidwhisperer.model.SegmentResult;
 import de.switchconsulting.androidwhisperer.model.TokenResult;
@@ -79,7 +79,7 @@ public class MainActivity extends AppCompatActivity {
 
     private WhisperModel selectedModel = WhisperModel.TINY;
     private Locale selectedLocale = null;
-    private AudioRecorder audioRecorder;
+    private WavFileAudioRecorder audioRecorder;
     private boolean isRecording = false;
 
     @Override
@@ -98,7 +98,7 @@ public class MainActivity extends AppCompatActivity {
         tvStatus = findViewById(R.id.tvStatus);
         tvResults = findViewById(R.id.tvResults);
 
-        audioRecorder = new AudioRecorder();
+        audioRecorder = new WavFileAudioRecorder();
 
         setupSpinner();
         setupLanguageSpinner();

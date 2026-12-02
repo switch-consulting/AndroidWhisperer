@@ -25,18 +25,14 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
- * General-purpose Android audio recorder supporting dual output targets:
- * physical files on disk or in-memory buffers in RAM.
+ * Abstract general-purpose Android audio recorder supporting various output targets
+ * (e.g., in-memory RAM buffers, raw PCM disk files, or standard WAV files).
  * <p>
  * Provides stream-based accessors to retrieve recorded audio as either raw 16-bit PCM bytes
  * or 32-bit IEEE 754 floating-point audio samples at 16 kHz mono.
@@ -44,105 +40,34 @@ import java.io.OutputStream;
  *
  * @author Dirk Schnelle-Walka
  */
-public class AudioRecorder {
+public abstract class AudioRecorder {
 
     private static final String TAG = "AudioRecorder";
     public static final int SAMPLE_RATE = 16_000;
     public static final int CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO;
     public static final int AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT;
 
-    /** Destination target for recorded audio. */
-    public enum RecordTarget {
-        /** Audio is recorded directly into an in-memory RAM byte array (zero disk I/O). */
-        MEMORY,
-        /** Audio is recorded into a physical File on disk as raw PCM16. */
-        FILE,
-        /** Audio is recorded into a physical File on disk as a standard WAV file. */
-        WAV_FILE
-    }
-
     private AudioRecord audioRecord;
     private Thread recordingThread;
     private volatile boolean isRecording = false;
-
-    private RecordTarget target = RecordTarget.MEMORY;
-    private File outputFile;
-    private ByteArrayOutputStream memoryOutputStream;
+    private OutputStream activeOutputStream;
 
     /** Constructs a new AudioRecorder instance. */
-    public AudioRecorder() {
+    protected AudioRecorder() {
     }
 
     /**
-     * Starts recording audio into an in-memory buffer (RAM).
+     * Starts recording audio to the target configured in the concrete implementation.
      *
-     * @throws IOException if AudioRecord fails to initialize
+     * @throws IOException if AudioRecord fails to initialize or output target cannot be prepared
      */
-    public synchronized void startRecording() throws IOException {
-        startRecordingInternal(RecordTarget.MEMORY, null);
-    }
-
-    /**
-     * Starts recording audio into a specified physical file as raw PCM16.
-     *
-     * @param outputFile target file where PCM data will be written
-     * @throws IOException if AudioRecord fails to initialize or file cannot be prepared
-     */
-    public synchronized void startRecording(@NonNull File outputFile) throws IOException {
-        startRecordingInternal(RecordTarget.FILE, outputFile);
-    }
-
-    /**
-     * Starts recording audio into a file within the specified directory as raw PCM16.
-     *
-     * @param outputDir directory to store the recorded file
-     * @param fileName file name for the recorded file
-     * @throws IOException if AudioRecord fails to initialize or file cannot be prepared
-     */
-    public synchronized void startRecording(@NonNull File outputDir, @NonNull String fileName) throws IOException {
-        File targetFile = new File(outputDir, fileName);
-        startRecording(targetFile);
-    }
-
-    /**
-     * Starts recording audio into a specified physical file formatted as a standard WAV file.
-     *
-     * @param outputFile target file where WAV data will be written
-     * @throws IOException if AudioRecord fails to initialize or file cannot be prepared
-     */
-    public synchronized void startRecordingWav(@NonNull File outputFile) throws IOException {
-        startRecordingInternal(RecordTarget.WAV_FILE, outputFile);
-    }
-
-    /**
-     * Starts recording audio into a file within the specified directory formatted as a standard WAV file.
-     *
-     * @param outputDir directory to store the recorded file
-     * @param fileName file name for the recorded WAV file
-     * @throws IOException if AudioRecord fails to initialize or file cannot be prepared
-     */
-    public synchronized void startRecordingWav(@NonNull File outputDir, @NonNull String fileName) throws IOException {
-        File targetFile = new File(outputDir, fileName);
-        startRecordingWav(targetFile);
-    }
-
     @SuppressLint({"MissingPermission", "ResultOfMethodCallIgnored"})
-    private void startRecordingInternal(RecordTarget recordTarget, @Nullable File file) throws IOException {
+    public synchronized void startRecording() throws IOException {
         if (isRecording) {
             return;
         }
 
-        this.target = recordTarget;
-        if (target == RecordTarget.FILE || target == RecordTarget.WAV_FILE) {
-            this.outputFile = file;
-            if (outputFile != null && outputFile.exists() && !outputFile.delete()) {
-                throw new IOException("Failed to delete existing output file: " + outputFile.getAbsolutePath());
-            }
-            this.memoryOutputStream = null;
-        } else {
-            this.outputFile = null;
-            this.memoryOutputStream = new ByteArrayOutputStream();
-        }
+        activeOutputStream = createOutputStream();
 
         int bufferSize = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT);
         if (bufferSize == AudioRecord.ERROR || bufferSize == AudioRecord.ERROR_BAD_VALUE) {
@@ -158,6 +83,8 @@ public class AudioRecorder {
         );
 
         if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
+            closeQuietly(activeOutputStream);
+            activeOutputStream = null;
             throw new IOException("AudioRecord initialization failed.");
         }
 
@@ -166,26 +93,20 @@ public class AudioRecorder {
 
         recordingThread = new Thread(this::writeAudioData, "AudioRecorder Thread");
         recordingThread.start();
-        Log.d(TAG, "Recording started (Target: " + target + ").");
+        Log.d(TAG, "Recording started (Target: " + getRecordTarget() + ").");
     }
 
     private void writeAudioData() {
         byte[] data = new byte[512];
-
         try {
-            if ((target == RecordTarget.FILE || target == RecordTarget.WAV_FILE) && outputFile != null) {
-                try (FileOutputStream os = new FileOutputStream(outputFile)) {
-                    if (target == RecordTarget.WAV_FILE) {
-                        // Write placeholder 44-byte WAV header
-                        os.write(new byte[44]);
-                    }
-                    writeToStream(os, data);
-                }
-            } else if (memoryOutputStream != null) {
-                writeToStream(memoryOutputStream, data);
+            if (activeOutputStream != null) {
+                writeToStream(activeOutputStream, data);
             }
         } catch (IOException e) {
             Log.e(TAG, "Error writing audio data", e);
+        } finally {
+            closeQuietly(activeOutputStream);
+            activeOutputStream = null;
         }
     }
 
@@ -226,23 +147,26 @@ public class AudioRecorder {
             recordingThread = null;
         }
 
-        if (target == RecordTarget.WAV_FILE && outputFile != null && outputFile.exists()) {
-            finalizeWavHeader(outputFile);
-        }
+        onRecordingStopped();
 
         Log.d(TAG, "Recording stopped.");
     }
 
-    private void finalizeWavHeader(File file) {
-        long fileLength = file.length();
-        int pcmDataLength = (int) Math.max(0, fileLength - 44);
-        byte[] header = AudioUtils.buildWavHeader(pcmDataLength, SAMPLE_RATE, 1, 16);
-        try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(file, "rw")) {
-            raf.seek(0);
-            raf.write(header);
-        } catch (IOException e) {
-            Log.e(TAG, "Failed to write WAV header", e);
-        }
+    /**
+     * Creates and returns the {@link OutputStream} where recorded audio data will be written.
+     * Called during {@link #startRecording()}.
+     *
+     * @return OutputStream to receive audio bytes
+     * @throws IOException if the output stream cannot be initialized
+     */
+    @NonNull
+    protected abstract OutputStream createOutputStream() throws IOException;
+
+    /**
+     * Hook called after recording has stopped and thread joined.
+     * Subclasses may override this to perform post-processing (e.g., finalizing WAV headers).
+     */
+    protected void onRecordingStopped() {
     }
 
     /** Checks whether recording is currently active. */
@@ -252,17 +176,13 @@ public class AudioRecorder {
 
     /** Returns the active {@link RecordTarget}. */
     @NonNull
-    public RecordTarget getRecordTarget() {
-        return target;
-    }
+    public abstract RecordTarget getRecordTarget();
 
     /**
-     * Returns the output file if recorded using {@link RecordTarget#FILE}, or null if recorded in memory.
+     * Returns the output file if recorded on disk, or null if recorded in memory.
      */
     @Nullable
-    public File getOutputFile() {
-        return outputFile;
-    }
+    public abstract File getOutputFile();
 
     /**
      * Returns an {@link InputStream} containing raw 16-bit signed integer PCM audio frames
@@ -272,17 +192,7 @@ public class AudioRecorder {
      * @throws IOException if obtaining the stream fails
      */
     @NonNull
-    public InputStream getPcmInputStream() throws IOException {
-        if (target == RecordTarget.FILE) {
-            if (outputFile == null || !outputFile.exists()) {
-                throw new IOException("Recorded PCM file does not exist.");
-            }
-            return new FileInputStream(outputFile);
-        } else {
-            byte[] bytes = (memoryOutputStream != null) ? memoryOutputStream.toByteArray() : new byte[0];
-            return new ByteArrayInputStream(bytes);
-        }
-    }
+    public abstract InputStream getPcmInputStream() throws IOException;
 
     /**
      * Returns an {@link InputStream} containing 32-bit IEEE 754 floating-point audio samples
@@ -294,6 +204,15 @@ public class AudioRecorder {
     @NonNull
     public InputStream getFloatInputStream() throws IOException {
         return new PcmToFloatInputStream(getPcmInputStream());
+    }
+
+    private static void closeQuietly(OutputStream os) {
+        if (os != null) {
+            try {
+                os.close();
+            } catch (IOException ignored) {
+            }
+        }
     }
 
     /**

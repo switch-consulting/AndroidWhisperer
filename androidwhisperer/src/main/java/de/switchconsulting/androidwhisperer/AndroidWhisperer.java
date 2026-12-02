@@ -273,9 +273,6 @@ public final class AndroidWhisperer implements Closeable {
     @NonNull
     public synchronized TranscriptionResult transcribe(
             @NonNull File file, @Nullable AndroidWhispererOptions options) {
-        if (file == null) {
-            throw new IllegalArgumentException("file == null");
-        }
         float[] samples;
         try {
             samples = AudioUtils.readWav(file);

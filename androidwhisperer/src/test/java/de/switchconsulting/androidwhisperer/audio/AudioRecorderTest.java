@@ -30,7 +30,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
 /**
- * Unit tests for {@link AudioRecorder}.
+ * Unit tests for {@link AudioRecorder} implementations.
  *
  * @author Dirk Schnelle-Walka
  */
@@ -40,16 +40,16 @@ public class AudioRecorderTest {
     public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
     @Test
-    public void defaultTarget_isMemory() {
-        AudioRecorder recorder = new AudioRecorder();
-        assertEquals(AudioRecorder.RecordTarget.MEMORY, recorder.getRecordTarget());
+    public void memoryAudioRecorder_targetIsMemory() {
+        AudioRecorder recorder = new MemoryAudioRecorder();
+        assertEquals(RecordTarget.MEMORY, recorder.getRecordTarget());
         assertFalse(recorder.isRecording());
         assertNull(recorder.getOutputFile());
     }
 
     @Test
     public void getPcmInputStream_beforeRecording_returnsEmptyStream() throws IOException {
-        AudioRecorder recorder = new AudioRecorder();
+        AudioRecorder recorder = new MemoryAudioRecorder();
         InputStream stream = recorder.getPcmInputStream();
         assertNotNull(stream);
         assertEquals(0, stream.available());
@@ -57,46 +57,46 @@ public class AudioRecorderTest {
 
     @Test
     public void getFloatInputStream_beforeRecording_returnsEmptyStream() throws IOException {
-        AudioRecorder recorder = new AudioRecorder();
+        AudioRecorder recorder = new MemoryAudioRecorder();
         InputStream stream = recorder.getFloatInputStream();
         assertNotNull(stream);
         assertEquals(-1, stream.read());
     }
 
     @Test
-    public void getOutputFile_whenFileTarget_returnsTargetFile() {
+    public void fileAudioRecorder_returnsTargetFile() {
         File file = new File(temporaryFolder.getRoot(), "test.pcm");
-        AudioRecorder recorder = new AudioRecorder();
+        FileAudioRecorder recorder = new FileAudioRecorder(file);
         try {
-            recorder.startRecording(file);
+            recorder.startRecording();
         } catch (Exception ignored) {
             // AudioRecord requires Android context / permissions in real run, but state is updated
         }
-        assertEquals(AudioRecorder.RecordTarget.FILE, recorder.getRecordTarget());
+        assertEquals(RecordTarget.FILE, recorder.getRecordTarget());
         assertEquals(file, recorder.getOutputFile());
         recorder.stopRecording();
     }
 
     @Test
-    public void getOutputFile_whenWavFileTarget_returnsTargetFile() {
+    public void wavFileAudioRecorder_returnsTargetFile() {
         File file = new File(temporaryFolder.getRoot(), "test.wav");
-        AudioRecorder recorder = new AudioRecorder();
+        WavFileAudioRecorder recorder = new WavFileAudioRecorder();
         try {
             recorder.startRecordingWav(file);
         } catch (Exception ignored) {
         }
-        assertEquals(AudioRecorder.RecordTarget.WAV_FILE, recorder.getRecordTarget());
+        assertEquals(RecordTarget.WAV_FILE, recorder.getRecordTarget());
         assertEquals(file, recorder.getOutputFile());
         recorder.stopRecording();
     }
 
     @Test(expected = IOException.class)
-    public void startRecording_existingFileFailsToDelete_throwsIOException() throws Exception {
+    public void fileAudioRecorder_startRecording_existingFileFailsToDelete_throwsIOException() throws Exception {
         File file = temporaryFolder.newFile("test.pcm");
         try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(file, "rw");
              @SuppressWarnings("unused") java.nio.channels.FileLock lock = raf.getChannel().lock()) {
-            AudioRecorder recorder = new AudioRecorder();
-            recorder.startRecording(file);
+            FileAudioRecorder recorder = new FileAudioRecorder(file);
+            recorder.startRecording();
         }
     }
 }
