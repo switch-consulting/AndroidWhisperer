@@ -34,8 +34,8 @@ import java.io.OutputStream;
  * Abstract general-purpose Android audio recorder supporting various output targets
  * (e.g., in-memory RAM buffers, raw PCM disk files, or standard WAV files).
  * <p>
- * Provides stream-based accessors to retrieve recorded audio as either raw 16-bit PCM bytes
- * or 32-bit IEEE 754 floating-point audio samples at 16 kHz mono.
+ * Provides stream-based access to retrieve recorded audio as 32-bit IEEE 754 floating-point
+ * audio samples at 16 kHz mono suitable for Whisper.
  * </p>
  *
  * @author Dirk Schnelle-Walka
@@ -185,16 +185,6 @@ public abstract class AudioRecorder {
     public abstract File getOutputFile();
 
     /**
-     * Returns an {@link InputStream} containing raw 16-bit signed integer PCM audio frames
-     * encoded in little-endian byte order at 16,000 Hz single-channel (mono).
-     *
-     * @return InputStream of PCM16 audio bytes
-     * @throws IOException if obtaining the stream fails
-     */
-    @NonNull
-    public abstract InputStream getPcmInputStream() throws IOException;
-
-    /**
      * Returns an {@link InputStream} containing 32-bit IEEE 754 floating-point audio samples
      * encoded in little-endian byte order at 16,000 Hz single-channel (mono) in the range [-1.0, 1.0].
      *
@@ -202,9 +192,7 @@ public abstract class AudioRecorder {
      * @throws IOException if obtaining the stream fails
      */
     @NonNull
-    public InputStream getFloatInputStream() throws IOException {
-        return new PcmToFloatInputStream(getPcmInputStream());
-    }
+    public abstract InputStream getInputStream() throws IOException;
 
     private static void closeQuietly(OutputStream os) {
         if (os != null) {
@@ -212,73 +200,6 @@ public abstract class AudioRecorder {
                 os.close();
             } catch (IOException ignored) {
             }
-        }
-    }
-
-    /**
-     * Wraps a PCM 16-bit little-endian stream and produces a 32-bit IEEE 754 float little-endian stream.
-     */
-    private static class PcmToFloatInputStream extends InputStream {
-        private final InputStream sourcePcm;
-        private final byte[] floatBuffer = new byte[4];
-        private int floatBufferPos = 4; // empty initially
-
-        PcmToFloatInputStream(InputStream sourcePcm) {
-            this.sourcePcm = sourcePcm;
-        }
-
-        @Override
-        public int read() throws IOException {
-            if (floatBufferPos < 4) {
-                return floatBuffer[floatBufferPos++] & 0xFF;
-            }
-
-            int b1 = sourcePcm.read();
-            if (b1 == -1) return -1;
-            int b2 = sourcePcm.read();
-            if (b2 == -1) return -1;
-
-            short sample = decodePcm16Short(b1, b2);
-            float floatVal = Math.max(-1.0f, Math.min(1.0f, sample / 32768.0f));
-            encodeFloatToLittleEndianBytes(floatVal, floatBuffer);
-
-            floatBufferPos = 1;
-            return floatBuffer[0] & 0xFF;
-        }
-
-        private static short decodePcm16Short(int lowByte, int highByte) {
-            return (short) ((highByte << 8) | (lowByte & 0xFF));
-        }
-
-        private static void encodeFloatToLittleEndianBytes(float floatVal, byte[] targetBuffer) {
-            int bits = Float.floatToIntBits(floatVal);
-            targetBuffer[0] = (byte) (bits & 0xFF);
-            targetBuffer[1] = (byte) ((bits >> 8) & 0xFF);
-            targetBuffer[2] = (byte) ((bits >> 16) & 0xFF);
-            targetBuffer[3] = (byte) ((bits >> 24) & 0xFF);
-        }
-
-        @Override
-        public int read(@NonNull byte[] b, int off, int len) throws IOException {
-            if (off < 0 || len < 0 || len > b.length - off) throw new IndexOutOfBoundsException();
-            if (len == 0) return 0;
-
-            int count = 0;
-            while (count < len) {
-                int val = read();
-                if (val == -1) {
-                    return count == 0 ? -1 : count;
-                }
-                b[off + count] = (byte) val;
-                count++;
-            }
-            return count;
-        }
-
-        @Override
-        public void close() throws IOException {
-            sourcePcm.close();
-            super.close();
         }
     }
 }

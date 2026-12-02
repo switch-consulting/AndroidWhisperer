@@ -151,10 +151,21 @@ public class WavFileAudioRecorder extends AudioRecorder {
 
     @Override
     @NonNull
-    public InputStream getPcmInputStream() throws IOException {
+    public InputStream getInputStream() throws IOException {
         if (outputFile == null || !outputFile.exists()) {
             throw new IOException("Recorded WAV file does not exist.");
         }
-        return new FileInputStream(outputFile);
+        FileInputStream fis = new FileInputStream(outputFile);
+        long skipped = 0;
+        while (skipped < 44) {
+            long s = fis.skip(44 - skipped);
+            if (s <= 0) {
+                if (fis.read() == -1) break;
+                skipped++;
+            } else {
+                skipped += s;
+            }
+        }
+        return new PcmToFloatInputStream(fis);
     }
 }

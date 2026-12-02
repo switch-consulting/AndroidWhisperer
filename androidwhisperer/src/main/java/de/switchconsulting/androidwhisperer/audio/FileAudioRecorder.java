@@ -111,10 +111,10 @@ public class FileAudioRecorder extends AudioRecorder {
 
     @Override
     @NonNull
-    public InputStream getPcmInputStream() throws IOException {
+    public InputStream getInputStream() throws IOException {
         if (outputFile == null || !outputFile.exists()) {
             throw new IOException("Recorded PCM file does not exist.");
         }
-        return new FileInputStream(outputFile);
+        return new PcmToFloatInputStream(new FileInputStream(outputFile));
     }
 }

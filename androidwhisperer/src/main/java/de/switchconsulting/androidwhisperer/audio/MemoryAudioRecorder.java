@@ -59,8 +59,8 @@ public class MemoryAudioRecorder extends AudioRecorder {
 
     @Override
     @NonNull
-    public InputStream getPcmInputStream() {
+    public InputStream getInputStream() {
         byte[] bytes = (memoryOutputStream != null) ? memoryOutputStream.toByteArray() : new byte[0];
-        return new ByteArrayInputStream(bytes);
+        return new PcmToFloatInputStream(new ByteArrayInputStream(bytes));
     }
 }

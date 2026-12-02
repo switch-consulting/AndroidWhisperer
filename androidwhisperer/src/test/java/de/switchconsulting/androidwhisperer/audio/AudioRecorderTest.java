@@ -48,17 +48,9 @@ public class AudioRecorderTest {
     }
 
     @Test
-    public void getPcmInputStream_beforeRecording_returnsEmptyStream() throws IOException {
+    public void getInputStream_beforeRecording_returnsEmptyStream() throws IOException {
         AudioRecorder recorder = new MemoryAudioRecorder();
-        InputStream stream = recorder.getPcmInputStream();
-        assertNotNull(stream);
-        assertEquals(0, stream.available());
-    }
-
-    @Test
-    public void getFloatInputStream_beforeRecording_returnsEmptyStream() throws IOException {
-        AudioRecorder recorder = new MemoryAudioRecorder();
-        InputStream stream = recorder.getFloatInputStream();
+        InputStream stream = recorder.getInputStream();
         assertNotNull(stream);
         assertEquals(-1, stream.read());
     }
