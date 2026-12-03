@@ -107,6 +107,7 @@ public abstract class AudioRecorder {
         } finally {
             closeQuietly(activeOutputStream);
             activeOutputStream = null;
+            notifyDataWritten();
         }
     }
 
@@ -115,6 +116,7 @@ public abstract class AudioRecorder {
             int read = audioRecord.read(data, 0, data.length);
             if (read > 0) {
                 os.write(data, 0, read);
+                notifyDataWritten();
             }
         }
     }
@@ -128,6 +130,8 @@ public abstract class AudioRecorder {
         }
 
         isRecording = false;
+        notifyDataWritten();
+
         if (audioRecord != null) {
             try {
                 audioRecord.stop();
@@ -150,6 +154,13 @@ public abstract class AudioRecorder {
         onRecordingStopped();
 
         Log.d(TAG, "Recording stopped.");
+    }
+
+    /**
+     * Notifies threads waiting on this recorder that audio data has been written or recording state changed.
+     */
+    protected synchronized void notifyDataWritten() {
+        notifyAll();
     }
 
     /**

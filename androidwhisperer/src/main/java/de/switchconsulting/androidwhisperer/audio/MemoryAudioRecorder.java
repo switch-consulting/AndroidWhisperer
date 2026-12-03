@@ -19,8 +19,6 @@ package de.switchconsulting.androidwhisperer.audio;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -32,7 +30,7 @@ import java.io.OutputStream;
  */
 public class MemoryAudioRecorder extends AudioRecorder {
 
-    private ByteArrayOutputStream memoryOutputStream;
+    private MemoryBufferOutputStream memoryOutputStream;
 
     /** Constructs a new MemoryAudioRecorder instance. */
     public MemoryAudioRecorder() {
@@ -41,7 +39,7 @@ public class MemoryAudioRecorder extends AudioRecorder {
     @Override
     @NonNull
     protected OutputStream createOutputStream() {
-        memoryOutputStream = new ByteArrayOutputStream();
+        memoryOutputStream = new MemoryBufferOutputStream();
         return memoryOutputStream;
     }
 
@@ -60,7 +58,9 @@ public class MemoryAudioRecorder extends AudioRecorder {
     @Override
     @NonNull
     public InputStream getInputStream() {
-        byte[] bytes = (memoryOutputStream != null) ? memoryOutputStream.toByteArray() : new byte[0];
-        return new PcmToFloatInputStream(new ByteArrayInputStream(bytes));
+        if (memoryOutputStream == null) {
+            memoryOutputStream = new MemoryBufferOutputStream();
+        }
+        return new PcmToFloatInputStream(new StreamingMemoryInputStream(memoryOutputStream, this));
     }
 }

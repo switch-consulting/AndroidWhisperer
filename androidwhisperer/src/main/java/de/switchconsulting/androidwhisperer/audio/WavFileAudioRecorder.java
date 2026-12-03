@@ -22,7 +22,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -155,7 +154,7 @@ public class WavFileAudioRecorder extends AudioRecorder {
         if (outputFile == null || !outputFile.exists()) {
             throw new IOException("Recorded WAV file does not exist.");
         }
-        FileInputStream fis = new FileInputStream(outputFile);
+        InputStream fis = new StreamingFileInputStream(outputFile, this);
         long skipped = 0;
         while (skipped < 44) {
             long s = fis.skip(44 - skipped);

@@ -20,7 +20,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -115,6 +114,6 @@ public class FileAudioRecorder extends AudioRecorder {
         if (outputFile == null || !outputFile.exists()) {
             throw new IOException("Recorded PCM file does not exist.");
         }
-        return new PcmToFloatInputStream(new FileInputStream(outputFile));
+        return new PcmToFloatInputStream(new StreamingFileInputStream(outputFile, this));
     }
 }
