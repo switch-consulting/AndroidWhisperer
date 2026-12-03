@@ -44,13 +44,15 @@ public final class AudioUtils {
      * Supports ordinary RIFF/WAVE PCM files with 16-bit integer samples.
      * Other encodings (float WAV, compressed WAV, 24-bit PCM) are rejected.
      *
-     * @param file the WAV file to read
+     * @param bytes the WAV byte array to read
      * @return mono float PCM samples at 16 kHz
-     * @throws IOException if the file cannot be read or has an unsupported format
+     * @throws IOException if the bytes cannot be parsed or have an unsupported format
      */
     @NonNull
-    public static float[] readWav(@NonNull File file) throws IOException {
-        byte[] bytes = readAllBytes(file);
+    public static float[] readWav(@NonNull byte[] bytes) throws IOException {
+        if (bytes == null) {
+            throw new IllegalArgumentException("bytes == null");
+        }
         WavHeader header = parseWavHeader(bytes);
 
         int frameCount = header.dataSize / (header.channels * 2);
@@ -61,6 +63,20 @@ public final class AudioUtils {
             return Arrays.copyOf(outSamples, written);
         }
         return outSamples;
+    }
+
+    /**
+     * Reads a little-endian PCM16 WAV file.
+     * Supports ordinary RIFF/WAVE PCM files with 16-bit integer samples.
+     * Other encodings (float WAV, compressed WAV, 24-bit PCM) are rejected.
+     *
+     * @param file the WAV file to read
+     * @return mono float PCM samples at 16 kHz
+     * @throws IOException if the file cannot be read or has an unsupported format
+     */
+    @NonNull
+    public static float[] readWav(@NonNull File file) throws IOException {
+        return readWav(readAllBytes(file));
     }
 
     /**

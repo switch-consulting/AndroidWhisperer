@@ -253,32 +253,40 @@ public final class AndroidWhisperer implements Closeable {
     }
 
     /**
-     * Transcribes audio read from an audio {@link File} (WAV or raw PCM16) using default options.
+     * Transcribes audio read from a byte array (WAV or raw PCM16) using default options.
      *
-     * @param file the audio File to transcribe
+     * @param bytes audio byte array (WAV or raw PCM16)
      * @return transcription result
      */
     @NonNull
-    public synchronized TranscriptionResult transcribe(@NonNull File file) {
-        return transcribe(file, AndroidWhispererOptions.defaults());
+    public synchronized TranscriptionResult transcribe(@NonNull byte[] bytes) {
+        return transcribe(bytes, AndroidWhispererOptions.defaults());
     }
 
     /**
-     * Transcribes audio read from an audio {@link File} (WAV or raw PCM16) with the specified options.
+     * Transcribes audio read from a byte array (WAV or raw PCM16) with the specified options.
      *
-     * @param file the audio File to transcribe
+     * @param bytes audio byte array (WAV or raw PCM16)
      * @param options transcription options
      * @return transcription result
      */
     @NonNull
     public synchronized TranscriptionResult transcribe(
-            @NonNull File file, @Nullable AndroidWhispererOptions options) {
+            @NonNull byte[] bytes, @Nullable AndroidWhispererOptions options) {
+        if (bytes == null) {
+            throw new IllegalArgumentException("bytes == null");
+        }
+        if (bytes.length == 0) {
+            TranscriptionResult empty = new TranscriptionResult("", null, null, Collections.emptyList());
+            notifyListenersTranscriptionCompleted(empty);
+            return empty;
+        }
+
         float[] samples;
         try {
-            samples = AudioUtils.readWav(file);
+            samples = AudioUtils.readWav(bytes);
         } catch (Exception e) {
             try {
-                byte[] bytes = readFileBytes(file);
                 samples = new float[bytes.length / 2];
                 int written = AudioUtils.fromPcm16(bytes, 0, bytes.length, samples, 0);
                 if (written < samples.length) {
@@ -286,7 +294,7 @@ public final class AndroidWhisperer implements Closeable {
                 }
             } catch (Exception ex) {
                 TranscriptionException te = new TranscriptionException(
-                        "Failed to read audio file: " + file.getAbsolutePath(), ex);
+                        "Failed to decode audio bytes", ex);
                 notifyListenersError(te);
                 throw te;
             }
@@ -294,23 +302,11 @@ public final class AndroidWhisperer implements Closeable {
         return transcribe(samples, options);
     }
 
-    private static byte[] readFileBytes(File file) throws IOException {
-        try (InputStream in = new java.io.FileInputStream(file);
-             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
-            byte[] buffer = new byte[8192];
-            int n;
-            while ((n = in.read(buffer)) != -1) {
-                out.write(buffer, 0, n);
-            }
-            return out.toByteArray();
-        }
-    }
-
     /**
-     * Transcribes audio read from an {@link InputStream} containing 16-bit signed PCM audio bytes
-     * (16,000 Hz, single-channel / mono, little-endian) using default options.
+     * Transcribes audio read from an {@link InputStream} containing audio bytes (WAV or raw PCM16)
+     * using default options.
      *
-     * @param stream the InputStream containing PCM16 audio bytes
+     * @param stream the InputStream containing audio bytes
      * @return transcription result
      */
     @NonNull
@@ -319,19 +315,19 @@ public final class AndroidWhisperer implements Closeable {
     }
 
     /**
-     * Transcribes audio read from an {@link InputStream} containing 16-bit signed PCM audio bytes
-     * (16,000 Hz, single-channel / mono, little-endian) with the specified options.
+     * Transcribes audio read from an {@link InputStream} containing audio bytes (WAV or raw PCM16)
+     * with the specified options.
      *
-     * @param stream the InputStream containing PCM16 audio bytes
+     * @param stream the InputStream containing audio bytes
      * @param options transcription options
      * @return transcription result
      */
     @NonNull
     public synchronized TranscriptionResult transcribe(
             @NonNull InputStream stream, @Nullable AndroidWhispererOptions options) {
-        AndroidWhispererOptions resolvedOptions = (options == null)
-                ? AndroidWhispererOptions.defaults() : options;
-
+        if (stream == null) {
+            throw new IllegalArgumentException("stream == null");
+        }
         try {
             java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
             byte[] buffer = new byte[8192];
@@ -340,20 +336,8 @@ public final class AndroidWhisperer implements Closeable {
                 baos.write(buffer, 0, n);
             }
             byte[] pcmBytes = baos.toByteArray();
-            if (pcmBytes.length == 0) {
-                TranscriptionResult empty = new TranscriptionResult("", null, null, Collections.emptyList());
-                notifyListenersTranscriptionCompleted(empty);
-                return empty;
-            }
-
-            float[] samples = new float[pcmBytes.length / 2];
-            int written = AudioUtils.fromPcm16(pcmBytes, 0, pcmBytes.length, samples, 0);
-            if (written < samples.length) {
-                samples = java.util.Arrays.copyOf(samples, written);
-            }
-            return transcribe(samples, resolvedOptions);
+            return transcribe(pcmBytes, options);
         } catch (TranscriptionException e) {
-            notifyListenersError(e);
             throw e;
         } catch (Exception e) {
             TranscriptionException te = new TranscriptionException(
@@ -361,26 +345,6 @@ public final class AndroidWhisperer implements Closeable {
             notifyListenersError(te);
             throw te;
         }
-    }
-
-    private static int readPcmStream(InputStream stream, byte[] byteBuffer, int leftoverByte) throws IOException {
-        int offset = leftoverByte != -1 ? 1 : 0;
-        int length = byteBuffer.length - offset;
-        return stream.read(byteBuffer, offset, length);
-    }
-
-    private static PcmChunk alignPcm16Chunk(byte[] byteBuffer, int bytesRead, int leftoverByte) {
-        int totalBytes = bytesRead;
-        if (leftoverByte != -1) {
-            byteBuffer[0] = (byte) leftoverByte;
-            totalBytes += 1;
-        }
-        int newLeftover = -1;
-        if (totalBytes % 2 != 0) {
-            newLeftover = byteBuffer[totalBytes - 1] & 0xFF;
-            totalBytes--;
-        }
-        return new PcmChunk(totalBytes, newLeftover);
     }
 
     static TranscriptionItem offsetTranscriptionItem(TranscriptionItem item, long timeOffsetMs) {
@@ -464,10 +428,62 @@ public final class AndroidWhisperer implements Closeable {
     }
 
     /**
-     * Asynchronously transcribes audio read from an {@link InputStream} containing 16-bit signed PCM audio bytes
-     * (16,000 Hz, single-channel / mono, little-endian) using default options.
+     * Asynchronously transcribes audio read from a byte array (WAV or raw PCM16) using default options.
      *
-     * @param stream the InputStream containing PCM16 audio bytes
+     * @param bytes audio byte array (WAV or raw PCM16)
+     * @return a CompletableFuture resolving to the transcription result
+     */
+    @NonNull
+    public CompletableFuture<TranscriptionResult> transcribeAsync(@NonNull byte[] bytes) {
+        return transcribeAsync(bytes, AndroidWhispererOptions.defaults(), null);
+    }
+
+    /**
+     * Asynchronously transcribes audio read from a byte array (WAV or raw PCM16) using default options on the specified executor.
+     *
+     * @param bytes audio byte array (WAV or raw PCM16)
+     * @param executor optional custom executor to run the asynchronous task
+     * @return a CompletableFuture resolving to the transcription result
+     */
+    @NonNull
+    public CompletableFuture<TranscriptionResult> transcribeAsync(
+            @NonNull byte[] bytes, @Nullable Executor executor) {
+        return transcribeAsync(bytes, AndroidWhispererOptions.defaults(), executor);
+    }
+
+    /**
+     * Asynchronously transcribes audio read from a byte array (WAV or raw PCM16) with specified options.
+     *
+     * @param bytes audio byte array (WAV or raw PCM16)
+     * @param options transcription options
+     * @return a CompletableFuture resolving to the transcription result
+     */
+    @NonNull
+    public CompletableFuture<TranscriptionResult> transcribeAsync(
+            @NonNull byte[] bytes, @Nullable AndroidWhispererOptions options) {
+        return transcribeAsync(bytes, options, null);
+    }
+
+    /**
+     * Asynchronously transcribes audio read from a byte array (WAV or raw PCM16) with specified options.
+     *
+     * @param bytes audio byte array (WAV or raw PCM16)
+     * @param options transcription options
+     * @param executor optional custom executor to run the asynchronous task
+     * @return a CompletableFuture resolving to the transcription result
+     */
+    @NonNull
+    public CompletableFuture<TranscriptionResult> transcribeAsync(
+            @NonNull byte[] bytes, @Nullable AndroidWhispererOptions options, @Nullable Executor executor) {
+        Executor exec = executor != null ? executor : WhisperExecutors.getDefaultExecutor();
+        return CompletableFuture.supplyAsync(() -> transcribe(bytes, options), exec);
+    }
+
+    /**
+     * Asynchronously transcribes audio read from an {@link InputStream} containing audio bytes (WAV or raw PCM16)
+     * using default options.
+     *
+     * @param stream the InputStream containing audio bytes
      * @return a CompletableFuture resolving to the transcription result
      */
     @NonNull
@@ -476,10 +492,10 @@ public final class AndroidWhisperer implements Closeable {
     }
 
     /**
-     * Asynchronously transcribes audio read from an {@link InputStream} containing 16-bit signed PCM audio bytes
-     * (16,000 Hz, single-channel / mono, little-endian) using default options on the specified executor.
+     * Asynchronously transcribes audio read from an {@link InputStream} containing audio bytes (WAV or raw PCM16)
+     * using default options on the specified executor.
      *
-     * @param stream the InputStream containing PCM16 audio bytes
+     * @param stream the InputStream containing audio bytes
      * @param executor optional custom executor to run the asynchronous task
      * @return a CompletableFuture resolving to the transcription result
      */
@@ -490,10 +506,10 @@ public final class AndroidWhisperer implements Closeable {
     }
 
     /**
-     * Asynchronously transcribes audio read from an {@link InputStream} containing 16-bit signed PCM audio bytes
-     * (16,000 Hz, single-channel / mono, little-endian) with the specified options.
+     * Asynchronously transcribes audio read from an {@link InputStream} containing audio bytes (WAV or raw PCM16)
+     * with the specified options.
      *
-     * @param stream the InputStream containing PCM16 audio bytes
+     * @param stream the InputStream containing audio bytes
      * @param options transcription options
      * @return a CompletableFuture resolving to the transcription result
      */
@@ -504,10 +520,10 @@ public final class AndroidWhisperer implements Closeable {
     }
 
     /**
-     * Asynchronously transcribes audio read from an {@link InputStream} containing 16-bit signed PCM audio bytes
-     * (16,000 Hz, single-channel / mono, little-endian) with the specified options.
+     * Asynchronously transcribes audio read from an {@link InputStream} containing audio bytes (WAV or raw PCM16)
+     * with the specified options.
      *
-     * @param stream the InputStream containing PCM16 audio bytes
+     * @param stream the InputStream containing audio bytes
      * @param options transcription options
      * @param executor optional custom executor to run the asynchronous task
      * @return a CompletableFuture resolving to the transcription result
@@ -517,58 +533,6 @@ public final class AndroidWhisperer implements Closeable {
             @NonNull InputStream stream, @Nullable AndroidWhispererOptions options, @Nullable Executor executor) {
         Executor exec = executor != null ? executor : WhisperExecutors.getDefaultExecutor();
         return CompletableFuture.supplyAsync(() -> transcribe(stream, options), exec);
-    }
-
-    /**
-     * Asynchronously transcribes audio read from an audio {@link File} (WAV or raw PCM16) using default options.
-     *
-     * @param file the audio File to transcribe
-     * @return a CompletableFuture resolving to the transcription result
-     */
-    @NonNull
-    public CompletableFuture<TranscriptionResult> transcribeAsync(@NonNull File file) {
-        return transcribeAsync(file, AndroidWhispererOptions.defaults(), null);
-    }
-
-    /**
-     * Asynchronously transcribes audio read from an audio {@link File} (WAV or raw PCM16) using default options.
-     *
-     * @param file the audio File to transcribe
-     * @param executor optional custom executor to run the asynchronous task
-     * @return a CompletableFuture resolving to the transcription result
-     */
-    @NonNull
-    public CompletableFuture<TranscriptionResult> transcribeAsync(
-            @NonNull File file, @Nullable Executor executor) {
-        return transcribeAsync(file, AndroidWhispererOptions.defaults(), executor);
-    }
-
-    /**
-     * Asynchronously transcribes audio read from an audio {@link File} (WAV or raw PCM16) with specified options.
-     *
-     * @param file the audio File to transcribe
-     * @param options transcription options
-     * @return a CompletableFuture resolving to the transcription result
-     */
-    @NonNull
-    public CompletableFuture<TranscriptionResult> transcribeAsync(
-            @NonNull File file, @Nullable AndroidWhispererOptions options) {
-        return transcribeAsync(file, options, null);
-    }
-
-    /**
-     * Asynchronously transcribes audio read from an audio {@link File} (WAV or raw PCM16) with specified options.
-     *
-     * @param file the audio File to transcribe
-     * @param options transcription options
-     * @param executor optional custom executor to run the asynchronous task
-     * @return a CompletableFuture resolving to the transcription result
-     */
-    @NonNull
-    public CompletableFuture<TranscriptionResult> transcribeAsync(
-            @NonNull File file, @Nullable AndroidWhispererOptions options, @Nullable Executor executor) {
-        Executor exec = executor != null ? executor : WhisperExecutors.getDefaultExecutor();
-        return CompletableFuture.supplyAsync(() -> transcribe(file, options), exec);
     }
 
     private boolean isLocaleSupportedByModel(Locale locale) {

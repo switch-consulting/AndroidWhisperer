@@ -29,6 +29,7 @@ import de.switchconsulting.androidwhisperer.model.SegmentResult;
 import de.switchconsulting.androidwhisperer.model.TranscriptionResult;
 
 import java.io.File;
+import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Locale;
@@ -637,7 +638,7 @@ public class AndroidWhispererTest {
     }
 
     @Test
-    public void transcribe_file_success() throws Exception {
+    public void transcribe_byteArray_wavBytes_success() throws Exception {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
@@ -646,18 +647,223 @@ public class AndroidWhispererTest {
                     case "whisper_full_n_segments", "whisper_is_multilingual" -> 1;
                     case "whisper_full_get_segment_t0" -> 0L;
                     case "whisper_full_get_segment_t1" -> 100L;
-                    case "whisper_full_get_segment_text" -> "File hello";
+                    case "whisper_full_get_segment_text" -> "ByteArray WAV hello";
                     case "whisper_lang_str" -> "en";
                     default -> defaultProxyReturn(proxy, method, args);
                 });
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
             w.initModelFromFile(new File("dummy.bin"));
-            File wavFile = temporaryFolder.newFile("sample.wav");
-            de.switchconsulting.androidwhisperer.audio.AudioUtils.writeWav(wavFile, new byte[320]);
-            TranscriptionResult result = w.transcribe(wavFile);
+            byte[] wavBytes = de.switchconsulting.androidwhisperer.audio.AudioUtils.buildWavHeader(320, 16000, 1, 16);
+            byte[] fullBytes = new byte[wavBytes.length + 320];
+            System.arraycopy(wavBytes, 0, fullBytes, 0, wavBytes.length);
+
+            TranscriptionResult result = w.transcribe(fullBytes);
             assertNotNull(result);
-            assertEquals("File hello", result.getText());
+            assertEquals("ByteArray WAV hello", result.getText());
+        }
+    }
+
+    @Test
+    public void transcribe_byteArray_pcmBytes_success() throws Exception {
+        WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
+                WhisperBridge.class.getClassLoader(),
+                new Class<?>[]{WhisperBridge.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_full_n_segments", "whisper_is_multilingual" -> 1;
+                    case "whisper_full_get_segment_t0" -> 0L;
+                    case "whisper_full_get_segment_t1" -> 100L;
+                    case "whisper_full_get_segment_text" -> "ByteArray PCM hello";
+                    case "whisper_lang_str" -> "en";
+                    default -> defaultProxyReturn(proxy, method, args);
+                });
+
+        try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
+            w.initModelFromFile(new File("dummy.bin"));
+            byte[] pcmData = new byte[320];
+            TranscriptionResult result = w.transcribe(pcmData);
+            assertNotNull(result);
+            assertEquals("ByteArray PCM hello", result.getText());
+        }
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void transcribe_byteArray_null_throws() {
+        WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
+                WhisperBridge.class.getClassLoader(),
+                new Class<?>[]{WhisperBridge.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    default -> defaultProxyReturn(proxy, method, args);
+                });
+
+        try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
+            w.initModelFromFile(new File("dummy.bin"));
+            byte[] nullBytes = null;
+            w.transcribe(nullBytes);
+        }
+    }
+
+    @Test
+    public void transcribe_byteArray_empty_returnsEmptyResult() {
+        WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
+                WhisperBridge.class.getClassLoader(),
+                new Class<?>[]{WhisperBridge.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    default -> defaultProxyReturn(proxy, method, args);
+                });
+
+        try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
+            w.initModelFromFile(new File("dummy.bin"));
+            TranscriptionResult result = w.transcribe(new byte[0]);
+            assertNotNull(result);
+            assertEquals("", result.getText());
+            assertTrue(result.getSegments().isEmpty());
+        }
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void transcribe_inputStream_null_throws() {
+        WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
+                WhisperBridge.class.getClassLoader(),
+                new Class<?>[]{WhisperBridge.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    default -> defaultProxyReturn(proxy, method, args);
+                });
+
+        try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
+            w.initModelFromFile(new File("dummy.bin"));
+            InputStream nullStream = null;
+            w.transcribe(nullStream);
+        }
+    }
+
+    @Test
+    public void transcribe_inputStream_empty_returnsEmptyResult() {
+        WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
+                WhisperBridge.class.getClassLoader(),
+                new Class<?>[]{WhisperBridge.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    default -> defaultProxyReturn(proxy, method, args);
+                });
+
+        try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
+            w.initModelFromFile(new File("dummy.bin"));
+            java.io.ByteArrayInputStream emptyStream = new java.io.ByteArrayInputStream(new byte[0]);
+            TranscriptionResult result = w.transcribe(emptyStream);
+            assertNotNull(result);
+            assertEquals("", result.getText());
+            assertTrue(result.getSegments().isEmpty());
+        }
+    }
+
+    @Test
+    public void transcribeAsync_byteArray_success() throws Exception {
+        WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
+                WhisperBridge.class.getClassLoader(),
+                new Class<?>[]{WhisperBridge.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_full_n_segments", "whisper_is_multilingual" -> 1;
+                    case "whisper_full_get_segment_t0" -> 0L;
+                    case "whisper_full_get_segment_t1" -> 100L;
+                    case "whisper_full_get_segment_text" -> "Async byte array hello";
+                    case "whisper_lang_str" -> "en";
+                    default -> defaultProxyReturn(proxy, method, args);
+                });
+
+        try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
+            w.initModelFromFile(new File("dummy.bin"));
+            byte[] pcmData = new byte[320];
+            TranscriptionResult result = w.transcribeAsync(pcmData).get();
+            assertNotNull(result);
+            assertEquals("Async byte array hello", result.getText());
+        }
+    }
+
+    @Test
+    public void transcribeAsync_byteArray_withExecutor() throws Exception {
+        WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
+                WhisperBridge.class.getClassLoader(),
+                new Class<?>[]{WhisperBridge.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_full_n_segments", "whisper_is_multilingual" -> 1;
+                    case "whisper_full_get_segment_t0" -> 0L;
+                    case "whisper_full_get_segment_t1" -> 100L;
+                    case "whisper_full_get_segment_text" -> "Custom Executor byte array hello";
+                    case "whisper_lang_str" -> "en";
+                    default -> defaultProxyReturn(proxy, method, args);
+                });
+
+        try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
+            w.initModelFromFile(new File("dummy.bin"));
+            java.util.concurrent.atomic.AtomicBoolean executedOnCustom = new java.util.concurrent.atomic.AtomicBoolean(false);
+            java.util.concurrent.Executor customExecutor = command -> {
+                executedOnCustom.set(true);
+                command.run();
+            };
+
+            byte[] pcmData = new byte[320];
+            TranscriptionResult result = w.transcribeAsync(pcmData, customExecutor).get();
+            assertNotNull(result);
+            assertEquals("Custom Executor byte array hello", result.getText());
+            assertTrue(executedOnCustom.get());
+        }
+    }
+
+    @Test
+    public void transcribeAsync_byteArray_withOptions() throws Exception {
+        WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
+                WhisperBridge.class.getClassLoader(),
+                new Class<?>[]{WhisperBridge.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_full_n_segments", "whisper_is_multilingual" -> 1;
+                    case "whisper_full_get_segment_t0" -> 0L;
+                    case "whisper_full_get_segment_t1" -> 100L;
+                    case "whisper_full_get_segment_text" -> "Async bytes options hello";
+                    case "whisper_lang_str" -> "en";
+                    default -> defaultProxyReturn(proxy, method, args);
+                });
+
+        try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
+            w.initModelFromFile(new File("dummy.bin"));
+            byte[] pcmData = new byte[320];
+            AndroidWhispererOptions options = AndroidWhispererOptions.defaults();
+            TranscriptionResult result = w.transcribeAsync(pcmData, options).get();
+            assertNotNull(result);
+            assertEquals("Async bytes options hello", result.getText());
+        }
+    }
+
+    @Test
+    public void transcribeAsync_stream_withOptions() throws Exception {
+        WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
+                WhisperBridge.class.getClassLoader(),
+                new Class<?>[]{WhisperBridge.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "whisper_init_from_file" -> new Pointer(999L);
+                    case "whisper_full_n_segments", "whisper_is_multilingual" -> 1;
+                    case "whisper_full_get_segment_t0" -> 0L;
+                    case "whisper_full_get_segment_t1" -> 100L;
+                    case "whisper_full_get_segment_text" -> "Async stream options hello";
+                    case "whisper_lang_str" -> "en";
+                    default -> defaultProxyReturn(proxy, method, args);
+                });
+
+        try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
+            w.initModelFromFile(new File("dummy.bin"));
+            byte[] pcmData = new byte[320];
+            InputStream stream = new java.io.ByteArrayInputStream(pcmData);
+            AndroidWhispererOptions options = AndroidWhispererOptions.defaults();
+            TranscriptionResult result = w.transcribeAsync(stream, options).get();
+            assertNotNull(result);
+            assertEquals("Async stream options hello", result.getText());
         }
     }
 

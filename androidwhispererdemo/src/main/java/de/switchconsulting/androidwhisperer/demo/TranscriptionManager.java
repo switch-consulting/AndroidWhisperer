@@ -23,7 +23,6 @@ import androidx.annotation.NonNull;
 
 import org.json.JSONException;
 
-import java.io.File;
 import java.io.InputStream;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -56,16 +55,16 @@ public class TranscriptionManager {
     }
 
     @SuppressWarnings("unused")
-    public static void transcribeAudio(final Context context, final File pcmFile, final TranscriptionCallback callback) {
-        transcribeAudio(context, WhisperModel.TINY, null, pcmFile, callback);
+    public static void transcribeAudio(final Context context, final byte[] audioBytes, final TranscriptionCallback callback) {
+        transcribeAudio(context, WhisperModel.TINY, null, audioBytes, callback);
     }
 
     @SuppressWarnings("unused")
-    public static void transcribeAudio(final Context context, final WhisperModel model, final File pcmFile, final TranscriptionCallback callback) {
-        transcribeAudio(context, model, null, pcmFile, callback);
+    public static void transcribeAudio(final Context context, final WhisperModel model, final byte[] audioBytes, final TranscriptionCallback callback) {
+        transcribeAudio(context, model, null, audioBytes, callback);
     }
 
-    public static void transcribeAudio(final Context context, final WhisperModel model, final Locale locale, final File audioFile, final TranscriptionCallback callback) {
+    public static void transcribeAudio(final Context context, final WhisperModel model, final Locale locale, final byte[] audioBytes, final TranscriptionCallback callback) {
         WhisperModel selectedModel = (model != null) ? model : WhisperModel.TINY;
         if (!ModelManager.isModelAvailable(context, selectedModel)) {
             if (callback != null) {
@@ -86,7 +85,7 @@ public class TranscriptionManager {
                         .withSegmentPauseThresholdMs(300)
                         .withTokenPauseThresholdMs(100)
                         .withLocale(locale);
-                return whisperer.transcribe(audioFile, options);
+                return whisperer.transcribe(audioBytes, options);
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }

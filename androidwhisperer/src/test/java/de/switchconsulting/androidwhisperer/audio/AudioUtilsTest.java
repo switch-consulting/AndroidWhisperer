@@ -28,6 +28,7 @@ import java.nio.file.Files;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 /**
@@ -185,6 +186,37 @@ public class AudioUtilsTest {
     public void readWav_validFile() throws Exception {
         File validFile = createValidWavFile(temporaryFolder);
         float[] samples = AudioUtils.readWav(validFile);
+        assertNotNull(samples);
+        assertEquals(160, samples.length);
+    }
+
+    @Test
+    @SuppressWarnings("ConstantConditions")
+    public void readWav_bytes_null_throws() {
+        try {
+            AudioUtils.readWav((byte[]) null);
+            fail("Expected IllegalArgumentException");
+        } catch (Exception e) {
+            assertTrue(e instanceof IllegalArgumentException);
+            assertEquals("bytes == null", e.getMessage());
+        }
+    }
+
+    @Test
+    public void readWav_bytes_invalid_throws() {
+        try {
+            AudioUtils.readWav(new byte[]{1, 2, 3, 4});
+            fail("Expected IOException");
+        } catch (IOException e) {
+            assertEquals("Invalid RIFF/WAVE file", e.getMessage());
+        }
+    }
+
+    @Test
+    public void readWav_bytes_valid() throws Exception {
+        byte[] pcmData = new byte[320];
+        byte[] wavBytes = buildWavBytes(pcmData);
+        float[] samples = AudioUtils.readWav(wavBytes);
         assertNotNull(samples);
         assertEquals(160, samples.length);
     }

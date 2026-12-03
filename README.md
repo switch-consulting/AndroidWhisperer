@@ -143,7 +143,14 @@ import java.util.Locale;
 // Load a 16-bit WAV file or convert raw PCM16 bytes
 float[] samples = AudioUtils.readWav(new File("/path/to/audio.wav"));
 
-// Synchronous Transcribe
+// Transcribe from InputStream or byte[] (WAV or raw PCM16)
+InputStream inputStream = ...;
+TranscriptionResult streamResult = whisperer.transcribe(inputStream);
+
+byte[] pcmOrWavBytes = ...;
+TranscriptionResult bytesResult = whisperer.transcribe(pcmOrWavBytes);
+
+// Synchronous Transcribe with float samples
 TranscriptionResult result = whisperer.transcribe(samples);
 Locale language = result.getLanguage(); // java.util.Locale (or null if none)
 System.out.println("Language: " + language);
@@ -156,10 +163,10 @@ AndroidWhispererOptions options = AndroidWhispererOptions.defaults()
     .withTokenPauseThresholdMs(100)
     .withLocale(Locale.ENGLISH);
 
-TranscriptionResult resultWithOptions = whisperer.transcribe(samples, options);
+TranscriptionResult resultWithOptions = whisperer.transcribe(pcmOrWavBytes, options);
 
-// Asynchronous Transcribe (CompletableFuture)
-whisperer.transcribeAsync(samples).thenAccept(asyncResult -> {
+// Asynchronous Transcribe (CompletableFuture) with InputStream or byte[]
+whisperer.transcribeAsync(inputStream).thenAccept(asyncResult -> {
     System.out.println("Async Text: " + asyncResult.getText());
 }).exceptionally(ex -> {
     ex.printStackTrace();

@@ -34,6 +34,7 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
 import java.io.File;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -350,7 +351,24 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        TranscriptionManager.transcribeAudio(this, selectedModel, selectedLocale, wavFile, new TranscriptionCallback() {
+        byte[] audioBytes;
+        try (InputStream in = new java.io.FileInputStream(wavFile);
+             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int n;
+            while ((n = in.read(buffer)) != -1) {
+                out.write(buffer, 0, n);
+            }
+            audioBytes = out.toByteArray();
+        } catch (Exception e) {
+            spinnerModel.setEnabled(true);
+            spinnerLanguage.setEnabled(true);
+            tvStatus.setText(R.string.status_ready);
+            tvResults.setText(getString(R.string.error_during_transcription, e.getMessage()));
+            return;
+        }
+
+        TranscriptionManager.transcribeAudio(this, selectedModel, selectedLocale, audioBytes, new TranscriptionCallback() {
             @Override
             public void onNewSegment(final SegmentResult segment, final String accumulatedTranscript) {
                 runOnUiThread(() -> tvResults.setText(getString(R.string.live_transcription_header, selectedModel.getVariant(), accumulatedTranscript)));
