@@ -54,44 +54,6 @@ public class TranscriptionManager {
         transcribeAudio(context, model, null, audioStream, callback);
     }
 
-    @SuppressWarnings("unused")
-    public static void transcribeAudio(final Context context, final byte[] audioBytes, final TranscriptionCallback callback) {
-        transcribeAudio(context, WhisperModel.TINY, null, audioBytes, callback);
-    }
-
-    @SuppressWarnings("unused")
-    public static void transcribeAudio(final Context context, final WhisperModel model, final byte[] audioBytes, final TranscriptionCallback callback) {
-        transcribeAudio(context, model, null, audioBytes, callback);
-    }
-
-    public static void transcribeAudio(final Context context, final WhisperModel model, final Locale locale, final byte[] audioBytes, final TranscriptionCallback callback) {
-        WhisperModel selectedModel = (model != null) ? model : WhisperModel.TINY;
-        if (!ModelManager.isModelAvailable(context, selectedModel)) {
-            if (callback != null) {
-                callback.onError(new WhisperModelNotAvailable("Whisper model '" + selectedModel.getVariant() + "' is not available."));
-            }
-            return;
-        }
-
-        CompletableFuture.supplyAsync(() -> {
-            try (AndroidWhisperer whisperer = new AndroidWhisperer()) {
-                if (callback != null) {
-                    attachListener(whisperer, callback);
-                }
-                whisperer.init(context, selectedModel);
-
-                AndroidWhispererOptions options = AndroidWhispererOptions.defaults()
-                        .withPauseMode(PauseMode.BOTH)
-                        .withSegmentPauseThresholdMs(300)
-                        .withTokenPauseThresholdMs(100)
-                        .withLocale(locale);
-                return whisperer.transcribe(audioBytes, options);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        }).whenComplete((result, throwable) -> handleCompletion(result, throwable, callback));
-    }
-
     public static void transcribeAudio(final Context context, final WhisperModel model, final Locale locale, final InputStream audioStream, final TranscriptionCallback callback) {
         WhisperModel selectedModel = (model != null) ? model : WhisperModel.TINY;
         if (!ModelManager.isModelAvailable(context, selectedModel)) {
@@ -102,7 +64,8 @@ public class TranscriptionManager {
         }
 
         CompletableFuture.supplyAsync(() -> {
-            try (AndroidWhisperer whisperer = new AndroidWhisperer()) {
+            try (AndroidWhisperer whisperer = new AndroidWhisperer();
+                 InputStream stream = audioStream) {
                 if (callback != null) {
                     attachListener(whisperer, callback);
                 }
@@ -113,7 +76,7 @@ public class TranscriptionManager {
                         .withSegmentPauseThresholdMs(300)
                         .withTokenPauseThresholdMs(100)
                         .withLocale(locale);
-                return whisperer.transcribe(audioStream, options);
+                return whisperer.transcribe(stream, options);
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }

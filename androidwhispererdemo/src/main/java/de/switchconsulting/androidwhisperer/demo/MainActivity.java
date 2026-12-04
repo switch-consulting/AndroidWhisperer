@@ -351,15 +351,9 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        byte[] audioBytes;
-        try (InputStream in = new java.io.FileInputStream(wavFile);
-             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
-            byte[] buffer = new byte[8192];
-            int n;
-            while ((n = in.read(buffer)) != -1) {
-                out.write(buffer, 0, n);
-            }
-            audioBytes = out.toByteArray();
+        InputStream audioStream;
+        try {
+            audioStream = new java.io.FileInputStream(wavFile);
         } catch (Exception e) {
             spinnerModel.setEnabled(true);
             spinnerLanguage.setEnabled(true);
@@ -368,7 +362,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        TranscriptionManager.transcribeAudio(this, selectedModel, selectedLocale, audioBytes, new TranscriptionCallback() {
+        TranscriptionManager.transcribeAudio(this, selectedModel, selectedLocale, audioStream, new TranscriptionCallback() {
             @Override
             public void onNewSegment(final SegmentResult segment, final String accumulatedTranscript) {
                 runOnUiThread(() -> tvResults.setText(getString(R.string.live_transcription_header, selectedModel.getVariant(), accumulatedTranscript)));
