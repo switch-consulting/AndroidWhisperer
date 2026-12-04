@@ -279,4 +279,22 @@ public class AudioUtilsTest {
                 (byte)((value >> 8) & 0xFF)
         };
     }
+
+    @Test
+    public void fromFloatBytes_and_readFloats_success() throws Exception {
+        float[] originalFloats = new float[] { 0.5f, -0.25f, 0.0f, 0.8f };
+        java.nio.ByteBuffer bb = java.nio.ByteBuffer.allocate(originalFloats.length * 4)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        for (float f : originalFloats) {
+            bb.putFloat(f);
+        }
+        byte[] floatBytes = bb.array();
+
+        float[] decodedFromBytes = AudioUtils.fromFloatBytes(floatBytes);
+        assertArrayEquals(originalFloats, decodedFromBytes, 0.0001f);
+
+        java.io.ByteArrayInputStream in = new java.io.ByteArrayInputStream(floatBytes);
+        float[] decodedFromStream = AudioUtils.readFloats(in);
+        assertArrayEquals(originalFloats, decodedFromStream, 0.0001f);
+    }
 }

@@ -40,6 +40,65 @@ public final class AudioUtils {
     private AudioUtils() {}
 
     /**
+     * Converts 32-bit IEEE 754 little-endian float bytes to a float sample array.
+     *
+     * @param bytes little-endian float bytes
+     * @return float sample array
+     */
+    @NonNull
+    public static float[] fromFloatBytes(@NonNull byte[] bytes) {
+        int numFloats = bytes.length / 4;
+        float[] samples = new float[numFloats];
+        ByteBuffer.wrap(bytes, 0, numFloats * 4)
+                .order(ByteOrder.LITTLE_ENDIAN)
+                .asFloatBuffer()
+                .get(samples);
+        return samples;
+    }
+
+    /**
+     * Reads 32-bit IEEE 754 little-endian float samples directly from an InputStream.
+     *
+     * @param stream input stream containing 32-bit float bytes
+     * @return float sample array
+     * @throws IOException if reading from stream fails
+     */
+    @NonNull
+    public static float[] readFloats(@NonNull InputStream stream) throws IOException {
+        java.util.List<float[]> chunks = new java.util.ArrayList<>();
+        byte[] buffer = new byte[8192];
+        int leftover = 0;
+        int totalFloats = 0;
+
+        int n;
+        while ((n = stream.read(buffer, leftover, buffer.length - leftover)) != -1) {
+            int totalBytes = leftover + n;
+            int numFloats = totalBytes / 4;
+            if (numFloats > 0) {
+                float[] chunk = new float[numFloats];
+                ByteBuffer.wrap(buffer, 0, numFloats * 4)
+                        .order(ByteOrder.LITTLE_ENDIAN)
+                        .asFloatBuffer()
+                        .get(chunk);
+                chunks.add(chunk);
+                totalFloats += numFloats;
+            }
+            leftover = totalBytes % 4;
+            for (int i = 0; i < leftover; i++) {
+                buffer[i] = buffer[numFloats * 4 + i];
+            }
+        }
+
+        float[] result = new float[totalFloats];
+        int pos = 0;
+        for (float[] chunk : chunks) {
+            System.arraycopy(chunk, 0, result, pos, chunk.length);
+            pos += chunk.length;
+        }
+        return result;
+    }
+
+    /**
      * Reads a little-endian PCM16 WAV file.
      * Supports ordinary RIFF/WAVE PCM files with 16-bit integer samples.
      * Other encodings (float WAV, compressed WAV, 24-bit PCM) are rejected.
@@ -50,9 +109,6 @@ public final class AudioUtils {
      */
     @NonNull
     public static float[] readWav(@NonNull byte[] bytes) throws IOException {
-        if (bytes == null) {
-            throw new IllegalArgumentException("bytes == null");
-        }
         WavHeader header = parseWavHeader(bytes);
 
         int frameCount = header.dataSize / (header.channels * 2);

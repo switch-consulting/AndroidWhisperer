@@ -637,32 +637,7 @@ public class AndroidWhispererTest {
         }
     }
 
-    @Test
-    public void transcribe_byteArray_wavBytes_success() throws Exception {
-        WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
-                WhisperBridge.class.getClassLoader(),
-                new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> switch (method.getName()) {
-                    case "whisper_init_from_file" -> new Pointer(999L);
-                    case "whisper_full_n_segments", "whisper_is_multilingual" -> 1;
-                    case "whisper_full_get_segment_t0" -> 0L;
-                    case "whisper_full_get_segment_t1" -> 100L;
-                    case "whisper_full_get_segment_text" -> "ByteArray WAV hello";
-                    case "whisper_lang_str" -> "en";
-                    default -> defaultProxyReturn(proxy, method, args);
-                });
 
-        try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
-            w.initModelFromFile(new File("dummy.bin"));
-            byte[] wavBytes = de.switchconsulting.androidwhisperer.audio.AudioUtils.buildWavHeader(320, 16000, 1, 16);
-            byte[] fullBytes = new byte[wavBytes.length + 320];
-            System.arraycopy(wavBytes, 0, fullBytes, 0, wavBytes.length);
-
-            TranscriptionResult result = w.transcribe(fullBytes);
-            assertNotNull(result);
-            assertEquals("ByteArray WAV hello", result.getText());
-        }
-    }
 
     @Test
     public void transcribe_byteArray_pcmBytes_success() throws Exception {
@@ -688,7 +663,7 @@ public class AndroidWhispererTest {
         }
     }
 
-    @Test(expected = IllegalArgumentException.class)
+    @Test(expected = NullPointerException.class)
     public void transcribe_byteArray_null_throws() {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
@@ -724,7 +699,7 @@ public class AndroidWhispererTest {
         }
     }
 
-    @Test(expected = IllegalArgumentException.class)
+    @Test(expected = TranscriptionException.class)
     public void transcribe_inputStream_null_throws() {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),

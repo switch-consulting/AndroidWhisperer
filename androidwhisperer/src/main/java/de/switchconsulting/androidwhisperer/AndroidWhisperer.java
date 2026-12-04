@@ -253,9 +253,11 @@ public final class AndroidWhisperer implements Closeable {
     }
 
     /**
-     * Transcribes audio read from a byte array (WAV or raw PCM16) using default options.
+     * Transcribes audio read from a byte array containing audio bytes in recorded float format
+     * (16 kHz mono 32-bit IEEE float PCM) using default options. Assumes data is recorded in the
+     * correct format with no WAV header or format conversion needed.
      *
-     * @param bytes audio byte array (WAV or raw PCM16)
+     * @param bytes audio byte array (16 kHz mono 32-bit float PCM)
      * @return transcription result
      */
     @NonNull
@@ -264,18 +266,17 @@ public final class AndroidWhisperer implements Closeable {
     }
 
     /**
-     * Transcribes audio read from a byte array (WAV or raw PCM16) with the specified options.
+     * Transcribes audio read from a byte array containing audio bytes in recorded float format
+     * (16 kHz mono 32-bit IEEE float PCM) with the specified options. Assumes data is recorded in the
+     * correct format with no WAV header or format conversion needed.
      *
-     * @param bytes audio byte array (WAV or raw PCM16)
+     * @param bytes audio byte array (16 kHz mono 32-bit float PCM)
      * @param options transcription options
      * @return transcription result
      */
     @NonNull
     public synchronized TranscriptionResult transcribe(
             @NonNull byte[] bytes, @Nullable AndroidWhispererOptions options) {
-        if (bytes == null) {
-            throw new IllegalArgumentException("bytes == null");
-        }
         if (bytes.length == 0) {
             TranscriptionResult empty = new TranscriptionResult("", null, null, Collections.emptyList());
             notifyListenersTranscriptionCompleted(empty);
@@ -284,27 +285,20 @@ public final class AndroidWhisperer implements Closeable {
 
         float[] samples;
         try {
-            samples = AudioUtils.readWav(bytes);
-        } catch (Exception e) {
-            try {
-                samples = new float[bytes.length / 2];
-                int written = AudioUtils.fromPcm16(bytes, 0, bytes.length, samples, 0);
-                if (written < samples.length) {
-                    samples = java.util.Arrays.copyOf(samples, written);
-                }
-            } catch (Exception ex) {
-                TranscriptionException te = new TranscriptionException(
-                        "Failed to decode audio bytes", ex);
-                notifyListenersError(te);
-                throw te;
-            }
+            samples = AudioUtils.fromFloatBytes(bytes);
+        } catch (Exception ex) {
+            TranscriptionException te = new TranscriptionException(
+                    "Failed to decode audio bytes", ex);
+            notifyListenersError(te);
+            throw te;
         }
         return transcribe(samples, options);
     }
 
     /**
-     * Transcribes audio read from an {@link InputStream} containing audio bytes (WAV or raw PCM16)
-     * using default options.
+     * Transcribes audio read from an {@link InputStream} containing audio bytes in recorded float format
+     * (16 kHz mono 32-bit IEEE float PCM) using default options. Assumes data is recorded in the
+     * correct format with no WAV header or format conversion needed.
      *
      * @param stream the InputStream containing audio bytes
      * @return transcription result
@@ -315,8 +309,9 @@ public final class AndroidWhisperer implements Closeable {
     }
 
     /**
-     * Transcribes audio read from an {@link InputStream} containing audio bytes (WAV or raw PCM16)
-     * with the specified options.
+     * Transcribes audio read from an {@link InputStream} containing audio bytes in recorded float format
+     * (16 kHz mono 32-bit IEEE float PCM) with the specified options. Assumes data is recorded in the
+     * correct format with no WAV header or format conversion needed.
      *
      * @param stream the InputStream containing audio bytes
      * @param options transcription options
@@ -325,18 +320,14 @@ public final class AndroidWhisperer implements Closeable {
     @NonNull
     public synchronized TranscriptionResult transcribe(
             @NonNull InputStream stream, @Nullable AndroidWhispererOptions options) {
-        if (stream == null) {
-            throw new IllegalArgumentException("stream == null");
-        }
         try {
-            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-            byte[] buffer = new byte[8192];
-            int n;
-            while ((n = stream.read(buffer)) != -1) {
-                baos.write(buffer, 0, n);
+            float[] samples = AudioUtils.readFloats(stream);
+            if (samples.length == 0) {
+                TranscriptionResult empty = new TranscriptionResult("", null, null, Collections.emptyList());
+                notifyListenersTranscriptionCompleted(empty);
+                return empty;
             }
-            byte[] pcmBytes = baos.toByteArray();
-            return transcribe(pcmBytes, options);
+            return transcribe(samples, options);
         } catch (TranscriptionException e) {
             throw e;
         } catch (Exception e) {
@@ -428,9 +419,11 @@ public final class AndroidWhisperer implements Closeable {
     }
 
     /**
-     * Asynchronously transcribes audio read from a byte array (WAV or raw PCM16) using default options.
+     * Asynchronously transcribes audio read from a byte array containing audio bytes in recorded float format
+     * (16 kHz mono 32-bit IEEE float PCM) using default options. Assumes data is recorded in the
+     * correct format with no WAV header or format conversion needed.
      *
-     * @param bytes audio byte array (WAV or raw PCM16)
+     * @param bytes audio byte array (16 kHz mono 32-bit float PCM)
      * @return a CompletableFuture resolving to the transcription result
      */
     @NonNull
@@ -439,9 +432,11 @@ public final class AndroidWhisperer implements Closeable {
     }
 
     /**
-     * Asynchronously transcribes audio read from a byte array (WAV or raw PCM16) using default options on the specified executor.
+     * Asynchronously transcribes audio read from a byte array containing audio bytes in recorded float format
+     * (16 kHz mono 32-bit IEEE float PCM) using default options on the specified executor. Assumes data is recorded in the
+     * correct format with no WAV header or format conversion needed.
      *
-     * @param bytes audio byte array (WAV or raw PCM16)
+     * @param bytes audio byte array (16 kHz mono 32-bit float PCM)
      * @param executor optional custom executor to run the asynchronous task
      * @return a CompletableFuture resolving to the transcription result
      */
@@ -452,9 +447,11 @@ public final class AndroidWhisperer implements Closeable {
     }
 
     /**
-     * Asynchronously transcribes audio read from a byte array (WAV or raw PCM16) with specified options.
+     * Asynchronously transcribes audio read from a byte array containing audio bytes in recorded float format
+     * (16 kHz mono 32-bit IEEE float PCM) with specified options. Assumes data is recorded in the
+     * correct format with no WAV header or format conversion needed.
      *
-     * @param bytes audio byte array (WAV or raw PCM16)
+     * @param bytes audio byte array (16 kHz mono 32-bit float PCM)
      * @param options transcription options
      * @return a CompletableFuture resolving to the transcription result
      */
@@ -465,9 +462,11 @@ public final class AndroidWhisperer implements Closeable {
     }
 
     /**
-     * Asynchronously transcribes audio read from a byte array (WAV or raw PCM16) with specified options.
+     * Asynchronously transcribes audio read from a byte array containing audio bytes in recorded float format
+     * (16 kHz mono 32-bit IEEE float PCM) with specified options. Assumes data is recorded in the
+     * correct format with no WAV header or format conversion needed.
      *
-     * @param bytes audio byte array (WAV or raw PCM16)
+     * @param bytes audio byte array (16 kHz mono 32-bit float PCM)
      * @param options transcription options
      * @param executor optional custom executor to run the asynchronous task
      * @return a CompletableFuture resolving to the transcription result
@@ -480,8 +479,9 @@ public final class AndroidWhisperer implements Closeable {
     }
 
     /**
-     * Asynchronously transcribes audio read from an {@link InputStream} containing audio bytes (WAV or raw PCM16)
-     * using default options.
+     * Asynchronously transcribes audio read from an {@link InputStream} containing audio bytes in recorded float format
+     * (16 kHz mono 32-bit IEEE float PCM) using default options. Assumes data is recorded in the
+     * correct format with no WAV header or format conversion needed.
      *
      * @param stream the InputStream containing audio bytes
      * @return a CompletableFuture resolving to the transcription result
@@ -492,8 +492,9 @@ public final class AndroidWhisperer implements Closeable {
     }
 
     /**
-     * Asynchronously transcribes audio read from an {@link InputStream} containing audio bytes (WAV or raw PCM16)
-     * using default options on the specified executor.
+     * Asynchronously transcribes audio read from an {@link InputStream} containing audio bytes in recorded float format
+     * (16 kHz mono 32-bit IEEE float PCM) using default options on the specified executor. Assumes data is recorded in the
+     * correct format with no WAV header or format conversion needed.
      *
      * @param stream the InputStream containing audio bytes
      * @param executor optional custom executor to run the asynchronous task
@@ -506,8 +507,9 @@ public final class AndroidWhisperer implements Closeable {
     }
 
     /**
-     * Asynchronously transcribes audio read from an {@link InputStream} containing audio bytes (WAV or raw PCM16)
-     * with the specified options.
+     * Asynchronously transcribes audio read from an {@link InputStream} containing audio bytes in recorded float format
+     * (16 kHz mono 32-bit IEEE float PCM) with the specified options. Assumes data is recorded in the
+     * correct format with no WAV header or format conversion needed.
      *
      * @param stream the InputStream containing audio bytes
      * @param options transcription options
@@ -520,8 +522,9 @@ public final class AndroidWhisperer implements Closeable {
     }
 
     /**
-     * Asynchronously transcribes audio read from an {@link InputStream} containing audio bytes (WAV or raw PCM16)
-     * with the specified options.
+     * Asynchronously transcribes audio read from an {@link InputStream} containing audio bytes in recorded float format
+     * (16 kHz mono 32-bit IEEE float PCM) with the specified options. Assumes data is recorded in the
+     * correct format with no WAV header or format conversion needed.
      *
      * @param stream the InputStream containing audio bytes
      * @param options transcription options

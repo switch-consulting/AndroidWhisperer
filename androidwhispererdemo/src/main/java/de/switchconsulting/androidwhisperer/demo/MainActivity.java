@@ -342,18 +342,9 @@ public class MainActivity extends AppCompatActivity {
         tvStatus.setText(R.string.status_transcribing);
         tvResults.setText(getString(R.string.transcribing_audio_with_model, selectedModel.getVariant()));
 
-        File wavFile = audioRecorder.getOutputFile();
-        if (wavFile == null || !wavFile.exists() || wavFile.length() <= 44) {
-            spinnerModel.setEnabled(true);
-            spinnerLanguage.setEnabled(true);
-            tvStatus.setText(R.string.status_ready);
-            tvResults.setText(R.string.error_no_audio_recorded);
-            return;
-        }
-
         InputStream audioStream;
         try {
-            audioStream = new java.io.FileInputStream(wavFile);
+            audioStream = audioRecorder.getInputStream();
         } catch (Exception e) {
             spinnerModel.setEnabled(true);
             spinnerLanguage.setEnabled(true);
