@@ -97,23 +97,29 @@ public abstract class AudioRecorder {
     }
 
     private void writeAudioData() {
+        OutputStream os = activeOutputStream;
         byte[] data = new byte[512];
         try {
-            if (activeOutputStream != null) {
-                writeToStream(activeOutputStream, data);
+            if (os != null) {
+                writeToStream(os, data);
             }
         } catch (IOException e) {
             Log.e(TAG, "Error writing audio data", e);
         } finally {
-            closeQuietly(activeOutputStream);
-            activeOutputStream = null;
+            closeQuietly(os);
+            synchronized (this) {
+                if (activeOutputStream == os) {
+                    activeOutputStream = null;
+                }
+            }
             notifyDataWritten();
         }
     }
 
     private void writeToStream(OutputStream os, byte[] data) throws IOException {
-        while (isRecording) {
-            int read = audioRecord.read(data, 0, data.length);
+        AudioRecord rec = audioRecord;
+        while (isRecording && rec != null) {
+            int read = rec.read(data, 0, data.length);
             if (read > 0) {
                 os.write(data, 0, read);
                 notifyDataWritten();
@@ -124,31 +130,40 @@ public abstract class AudioRecorder {
     /**
      * Stops the audio recording.
      */
-    public synchronized void stopRecording() {
-        if (!isRecording) {
-            return;
+    public void stopRecording() {
+        AudioRecord recordToStop;
+        Thread threadToJoin;
+
+        synchronized (this) {
+            if (!isRecording) {
+                return;
+            }
+
+            isRecording = false;
+            notifyDataWritten();
+
+            recordToStop = audioRecord;
+            audioRecord = null;
+            threadToJoin = recordingThread;
+            recordingThread = null;
         }
 
-        isRecording = false;
-        notifyDataWritten();
-
-        if (audioRecord != null) {
+        if (recordToStop != null) {
             try {
-                audioRecord.stop();
-                audioRecord.release();
+                recordToStop.stop();
+                recordToStop.release();
             } catch (Exception e) {
                 Log.e(TAG, "Error stopping AudioRecord", e);
             }
-            audioRecord = null;
         }
 
-        if (recordingThread != null) {
+        if (threadToJoin != null) {
             try {
-                recordingThread.join();
+                threadToJoin.join();
             } catch (InterruptedException e) {
                 Log.e(TAG, "Recording thread interrupted", e);
+                Thread.currentThread().interrupt();
             }
-            recordingThread = null;
         }
 
         onRecordingStopped();
