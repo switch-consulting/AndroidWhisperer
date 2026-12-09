@@ -127,13 +127,64 @@ public class WavFileAudioRecorder extends AudioRecorder {
     private void finalizeWavHeader(File file) {
         long fileLength = file.length();
         int pcmDataLength = (int) Math.max(0, fileLength - 44);
-        byte[] header = AudioUtils.buildWavHeader(pcmDataLength, SAMPLE_RATE, 1, 16);
+        byte[] header = buildWavHeader(pcmDataLength);
         try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(file, "rw")) {
             raf.seek(0);
             raf.write(header);
         } catch (IOException e) {
             Log.e(TAG, "Failed to write WAV header", e);
         }
+    }
+
+    private static byte[] buildWavHeader(int pcmDataLength) {
+        int totalDataLen = pcmDataLength + 36;
+
+        byte[] header = new byte[44];
+        header[0] = 'R';
+        header[1] = 'I';
+        header[2] = 'F';
+        header[3] = 'F';
+        header[4] = (byte) (totalDataLen & 0xff);
+        header[5] = (byte) ((totalDataLen >> 8) & 0xff);
+        header[6] = (byte) ((totalDataLen >> 16) & 0xff);
+        header[7] = (byte) ((totalDataLen >> 24) & 0xff);
+        header[8] = 'W';
+        header[9] = 'A';
+        header[10] = 'V';
+        header[11] = 'E';
+        header[12] = 'f';
+        header[13] = 'm';
+        header[14] = 't';
+        header[15] = ' ';
+        header[16] = 16;
+        header[17] = 0;
+        header[18] = 0;
+        header[19] = 0; // Subchunk1Size = 16
+        header[20] = 1;
+        header[21] = 0; // AudioFormat = 1 (PCM)
+        header[22] = 1;
+        header[23] = 0; // Channels = 1 (mono)
+        header[24] = (byte) 0x80;
+        header[25] = 0x3E;
+        header[26] = 0;
+        header[27] = 0; // SampleRate = 16000
+        header[28] = 0;
+        header[29] = 0x7D;
+        header[30] = 0;
+        header[31] = 0; // ByteRate = 32000
+        header[32] = 2;
+        header[33] = 0; // BlockAlign = 2 (1 channel * 2 bytes/sample)
+        header[34] = 16;
+        header[35] = 0; // BitsPerSample = 16
+        header[36] = 'd';
+        header[37] = 'a';
+        header[38] = 't';
+        header[39] = 'a';
+        header[40] = (byte) (pcmDataLength & 0xff);
+        header[41] = (byte) ((pcmDataLength >> 8) & 0xff);
+        header[42] = (byte) ((pcmDataLength >> 16) & 0xff);
+        header[43] = (byte) ((pcmDataLength >> 24) & 0xff);
+        return header;
     }
 
     @Override

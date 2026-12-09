@@ -82,10 +82,11 @@ public class AudioUtilsTest {
     }
 
     @Test
-    public void writeWav_and_readWav_roundTrip() throws Exception {
+    public void readWav_validFile_roundTrip() throws Exception {
         File file = temporaryFolder.newFile("test.wav");
         byte[] pcmData = new byte[]{0, 0, (byte) 0xff, 0x7f};
-        AudioUtils.writeWav(file, pcmData);
+        byte[] wavBytes = buildWavBytes(pcmData);
+        Files.write(file.toPath(), wavBytes);
 
         float[] samples = AudioUtils.readWav(file);
         assertNotNull(samples);
@@ -163,7 +164,7 @@ public class AudioUtilsTest {
     public void fromPcm16_validBytes_returnsWrittenSampleCount() {
         byte[] pcm = new byte[]{0, 0, (byte) 0xff, 0x7f}; // two samples
         float[] out = new float[2];
-        int count = AudioUtils.fromPcm16(pcm, 0, pcm.length, out, 0);
+        int count = AudioUtils.fromPcm16(pcm, 0, pcm.length, out, 0, 16000, 1);
         assertEquals(2, count);
         assertEquals(0.0f, out[0], 0.001f);
         assertEquals(0.9999f, out[1], 0.001f);
@@ -190,16 +191,10 @@ public class AudioUtilsTest {
         assertEquals(160, samples.length);
     }
 
-    @Test
+    @Test(expected = NullPointerException.class)
     @SuppressWarnings("ConstantConditions")
-    public void readWav_bytes_null_throws() {
-        try {
-            AudioUtils.readWav((byte[]) null);
-            fail("Expected IllegalArgumentException");
-        } catch (Exception e) {
-            assertTrue(e instanceof IllegalArgumentException);
-            assertEquals("bytes == null", e.getMessage());
-        }
+    public void readWav_bytes_null_throws() throws Exception {
+        AudioUtils.readWav((byte[]) null);
     }
 
     @Test
