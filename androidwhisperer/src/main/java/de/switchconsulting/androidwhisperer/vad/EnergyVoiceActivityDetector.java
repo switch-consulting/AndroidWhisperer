@@ -76,9 +76,6 @@ public class EnergyVoiceActivityDetector implements VoiceActivityDetector {
 
     @Override
     public synchronized void process(@NonNull float[] samples, int offset, int length) {
-        if (samples == null) {
-            throw new IllegalArgumentException("samples array cannot be null");
-        }
         if (offset < 0 || length < 0 || offset + length > samples.length) {
             throw new IllegalArgumentException("Invalid offset or length bounds");
         }
@@ -96,7 +93,7 @@ public class EnergyVoiceActivityDetector implements VoiceActivityDetector {
             remaining -= toCopy;
 
             if (bufferedCount == frameSizeSamples) {
-                processFrame(sampleBuffer, 0, frameSizeSamples);
+                processFrame(sampleBuffer, frameSizeSamples);
                 bufferedCount = 0;
             }
         }
@@ -104,9 +101,6 @@ public class EnergyVoiceActivityDetector implements VoiceActivityDetector {
 
     @Override
     public synchronized void processPcm16(@NonNull byte[] pcm16, int offset, int length) {
-        if (pcm16 == null) {
-            throw new IllegalArgumentException("pcm16 array cannot be null");
-        }
         if (offset < 0 || length < 0 || offset + length > pcm16.length) {
             throw new IllegalArgumentException("Invalid offset or length bounds");
         }
@@ -125,8 +119,8 @@ public class EnergyVoiceActivityDetector implements VoiceActivityDetector {
         process(floatSamples, 0, numSamples);
     }
 
-    private void processFrame(float[] frame, int offset, int length) {
-        float rmsDb = calculateRmsDb(frame, offset, length);
+    private void processFrame(float[] frame, int length) {
+        float rmsDb = calculateRmsDb(frame, 0, length);
 
         if (listener != null) {
             listener.onRmsChanged(rmsDb);
@@ -166,10 +160,10 @@ public class EnergyVoiceActivityDetector implements VoiceActivityDetector {
      * @param samples float PCM audio samples normalized in [-1.0, 1.0]
      * @param offset starting index
      * @param length number of samples
-     * @return energy level in dB FS (returns MIN_DB_FS for silence/zero)
+     * @return energy level in dB FS (returns MIN_DB_FS for silence/zero or invalid parameters)
      */
     public static float calculateRmsDb(@NonNull float[] samples, int offset, int length) {
-        if (samples == null || length <= 0 || offset < 0 || offset + length > samples.length) {
+        if (length <= 0 || offset < 0 || offset + length > samples.length) {
             return MIN_DB_FS;
         }
 

@@ -16,6 +16,8 @@
 
 package de.switchconsulting.androidwhisperer.internal;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import com.sun.jna.Library;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
@@ -44,8 +46,9 @@ public interface WhisperBridge extends Library {
         }
     }
 
-    Pointer whisper_init_from_file(String modelPath);
-    void whisper_free(Pointer context);
+    @Nullable
+    Pointer whisper_init_from_file(@NonNull String modelPath);
+    void whisper_free(@Nullable Pointer context);
 
     /**
      * Executes inference. Returns zero on success.
@@ -53,11 +56,11 @@ public interface WhisperBridge extends Library {
      * language specifies the preselected language code (e.g., "en", "de"), or null/empty for auto-detect.
      */
     int whisper_bridge_transcribe(
-            Pointer context,
-            float[] samples,
+            @Nullable Pointer context,
+            @NonNull float[] samples,
             int sampleCount,
             int tokenTimestamps,
-            String language,
+            @Nullable String language,
             int nThreads,
             int strategy,
             int translate);
@@ -67,40 +70,43 @@ public interface WhisperBridge extends Library {
      * language specifies the preselected language code (e.g., "en", "de"), or null/empty for auto-detect.
      */
     int whisper_bridge_transcribe_with_callback(
-            Pointer context,
-            float[] samples,
+            @Nullable Pointer context,
+            @NonNull float[] samples,
             int sampleCount,
             int tokenTimestamps,
-            String language,
+            @Nullable String language,
             int nThreads,
             int strategy,
             int translate,
-            WhisperSegmentCallback segmentCallback,
-            WhisperProgressCallback progressCallback,
-            Pointer userData);
+            @Nullable WhisperSegmentCallback segmentCallback,
+            @Nullable WhisperProgressCallback progressCallback,
+            @Nullable Pointer userData);
 
     /** Returns non-zero if the model is multilingual, or zero if English-only. */
-    int whisper_is_multilingual(Pointer context);
+    int whisper_is_multilingual(@Nullable Pointer context);
 
     /** Returns language ID for specified language string, or negative value if not found. */
-    int whisper_lang_id(String lang);
+    int whisper_lang_id(@Nullable String lang);
 
     /** Returns detected language ID, or a negative value on failure. */
     int whisper_bridge_detect_language(
-            Pointer context, float[] samples, int sampleCount);
+            @Nullable Pointer context, @NonNull float[] samples, int sampleCount);
 
-    int whisper_full_n_segments(Pointer context);
-    long whisper_full_get_segment_t0(Pointer context, int segmentIndex);
-    long whisper_full_get_segment_t1(Pointer context, int segmentIndex);
-    String whisper_full_get_segment_text(Pointer context, int segmentIndex);
+    int whisper_full_n_segments(@Nullable Pointer context);
+    long whisper_full_get_segment_t0(@Nullable Pointer context, int segmentIndex);
+    long whisper_full_get_segment_t1(@Nullable Pointer context, int segmentIndex);
+    @Nullable
+    String whisper_full_get_segment_text(@Nullable Pointer context, int segmentIndex);
 
-    int whisper_full_n_tokens(Pointer context, int segmentIndex);
+    int whisper_full_n_tokens(@Nullable Pointer context, int segmentIndex);
     long whisper_full_get_token_t0(
-            Pointer context, int segmentIndex, int tokenIndex);
+            @Nullable Pointer context, int segmentIndex, int tokenIndex);
     long whisper_full_get_token_t1(
-            Pointer context, int segmentIndex, int tokenIndex);
+            @Nullable Pointer context, int segmentIndex, int tokenIndex);
+    @Nullable
     String whisper_full_get_token_text(
-            Pointer context, int segmentIndex, int tokenIndex);
+            @Nullable Pointer context, int segmentIndex, int tokenIndex);
 
+    @Nullable
     String whisper_lang_str(int languageId);
 }
