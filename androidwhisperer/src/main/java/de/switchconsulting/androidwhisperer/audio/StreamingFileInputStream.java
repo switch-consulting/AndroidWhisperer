@@ -34,6 +34,13 @@ class StreamingFileInputStream extends InputStream {
     private final FileInputStream fis;
     private final AudioRecorder recorder;
 
+    /**
+     * Constructs a new StreamingFileInputStream for the given file and recorder.
+     *
+     * @param file target file being written
+     * @param recorder audio recorder instance generating the audio data
+     * @throws IOException if the file input stream cannot be opened
+     */
     StreamingFileInputStream(@NonNull File file, @NonNull AudioRecorder recorder) throws IOException {
         this.fis = new FileInputStream(file);
         this.recorder = recorder;

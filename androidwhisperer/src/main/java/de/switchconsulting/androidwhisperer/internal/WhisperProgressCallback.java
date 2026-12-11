@@ -20,8 +20,17 @@ import com.sun.jna.Callback;
 import com.sun.jna.Pointer;
 
 /**
+ * JNA callback interface for reporting native transcription progress.
+ *
  * @author Dirk Schnelle-Walka
  */
 public interface WhisperProgressCallback extends Callback {
+
+    /**
+     * Called periodically during native inference with progress percentage.
+     *
+     * @param progressPercent current progress percentage (0 to 100)
+     * @param userData arbitrary user data pointer
+     */
     void onProgress(int progressPercent, Pointer userData);
 }

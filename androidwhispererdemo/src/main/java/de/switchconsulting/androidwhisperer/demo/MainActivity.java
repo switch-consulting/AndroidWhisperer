@@ -50,6 +50,9 @@ import de.switchconsulting.androidwhisperer.model.TranscriptionItem;
 import de.switchconsulting.androidwhisperer.model.TranscriptionResult;
 
 /**
+ * Main Activity for the AndroidWhisperer demo application demonstrating Whisper model downloading,
+ * real-time audio recording, and local speech transcription with pause analysis.
+ *
  * @author Dirk Schnelle-Walka
  */
 public class MainActivity extends AppCompatActivity {

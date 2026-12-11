@@ -61,7 +61,11 @@ public class WavFileAudioRecorder extends AudioRecorder {
         this(new File(outputDir, fileName));
     }
 
-    /** Sets the output file for recording. */
+    /**
+     * Sets the output file for recording.
+     *
+     * @param outputFile target file where WAV data will be written
+     */
     public void setOutputFile(@Nullable File outputFile) {
         this.outputFile = outputFile;
     }
@@ -90,6 +94,9 @@ public class WavFileAudioRecorder extends AudioRecorder {
 
     /**
      * Alias for {@link #startRecording(File)} for WAV files.
+     *
+     * @param outputFile target file where WAV data will be written
+     * @throws IOException if AudioRecord fails to initialize or file cannot be prepared
      */
     public synchronized void startRecordingWav(@NonNull File outputFile) throws IOException {
         startRecording(outputFile);
@@ -97,6 +104,10 @@ public class WavFileAudioRecorder extends AudioRecorder {
 
     /**
      * Alias for {@link #startRecording(File, String)} for WAV files.
+     *
+     * @param outputDir directory to store the recorded file
+     * @param fileName file name for the recorded WAV file
+     * @throws IOException if AudioRecord fails to initialize or file cannot be prepared
      */
     public synchronized void startRecordingWav(@NonNull File outputDir, @NonNull String fileName) throws IOException {
         startRecording(outputDir, fileName);

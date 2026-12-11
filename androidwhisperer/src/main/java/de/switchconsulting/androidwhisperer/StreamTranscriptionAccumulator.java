@@ -39,9 +39,16 @@ final class StreamTranscriptionAccumulator {
     private Locale translatedLanguage = null;
     private long cumulativeTimeMs = 0L;
 
+    /** Constructs a new empty StreamTranscriptionAccumulator instance. */
     StreamTranscriptionAccumulator() {
     }
 
+    /**
+     * Accumulates a chunk transcription result into this overall result container.
+     *
+     * @param chunkResult the transcription result for the current chunk
+     * @param samplesWritten the number of PCM samples written in the chunk
+     */
     void accumulate(@NonNull TranscriptionResult chunkResult, int samplesWritten) {
         if (detectedLanguage == null && chunkResult.getLanguage() != null) {
             detectedLanguage = chunkResult.getLanguage();
@@ -62,6 +69,11 @@ final class StreamTranscriptionAccumulator {
         cumulativeTimeMs += chunkDurationMs;
     }
 
+    /**
+     * Builds and returns the aggregated {@link TranscriptionResult}.
+     *
+     * @return cumulative transcription result
+     */
     @NonNull
     TranscriptionResult buildResult() {
         return new TranscriptionResult(

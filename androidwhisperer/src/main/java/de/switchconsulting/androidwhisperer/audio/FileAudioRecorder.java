@@ -57,7 +57,11 @@ public class FileAudioRecorder extends AudioRecorder {
         this(new File(outputDir, fileName));
     }
 
-    /** Sets the output file for recording. */
+    /**
+     * Sets the output file for recording.
+     *
+     * @param outputFile target file where PCM data will be written
+     */
     public void setOutputFile(@Nullable File outputFile) {
         this.outputFile = outputFile;
     }

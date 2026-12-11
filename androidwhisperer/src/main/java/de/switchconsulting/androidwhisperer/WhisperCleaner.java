@@ -48,6 +48,10 @@ final class WhisperCleaner {
 
     /**
      * Registers a cleanup action for the given trackable object.
+     *
+     * @param obj the trackable target object
+     * @param action the cleanup action to run when obj is garbage collected
+     * @return cleanable handle or null if registration is unsupported or failed
      */
     static Object register(Object obj, Runnable action) {
         if (CLEANER == null || REGISTER_METHOD == null || action == null) {
@@ -62,6 +66,8 @@ final class WhisperCleaner {
 
     /**
      * Explicitly triggers cleanup on a registered cleanable handle.
+     *
+     * @param cleanable the cleanable handle returned by {@link #register(Object, Runnable)}
      */
     static void clean(Object cleanable) {
         if (cleanable != null) {

@@ -47,6 +47,8 @@ public final class WhisperExecutors {
 
     /**
      * Returns the shared default background executor service for AndroidWhisperer.
+     *
+     * @return shared default ExecutorService instance
      */
     @NonNull
     public static ExecutorService getDefaultExecutor() {

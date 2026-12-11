@@ -39,21 +39,47 @@ import de.switchconsulting.androidwhisperer.model.SegmentResult;
 import de.switchconsulting.androidwhisperer.model.TranscriptionResult;
 
 /**
+ * Helper manager in the demo app to handle asynchronous background transcription requests.
+ *
  * @author Dirk Schnelle-Walka
  */
 public class TranscriptionManager {
     private static final String TAG = "TranscriptionManager";
 
+    /**
+     * Transcribes audio stream using default Tiny model and auto language detection.
+     *
+     * @param context the Android context
+     * @param audioStream the audio input stream
+     * @param callback the callback listener
+     */
     @SuppressWarnings("unused")
     public static void transcribeAudio(final Context context, final InputStream audioStream, final TranscriptionCallback callback) {
         transcribeAudio(context, WhisperModel.TINY, null, audioStream, callback);
     }
 
+    /**
+     * Transcribes audio stream using specified model and auto language detection.
+     *
+     * @param context the Android context
+     * @param model the Whisper model
+     * @param audioStream the audio input stream
+     * @param callback the callback listener
+     */
     @SuppressWarnings("unused")
     public static void transcribeAudio(final Context context, final WhisperModel model, final InputStream audioStream, final TranscriptionCallback callback) {
         transcribeAudio(context, model, null, audioStream, callback);
     }
 
+    /**
+     * Transcribes audio stream using specified model and locale.
+     *
+     * @param context the Android context
+     * @param model the Whisper model
+     * @param locale optional target language locale or null for auto-detect
+     * @param audioStream the audio input stream
+     * @param callback the callback listener
+     */
     public static void transcribeAudio(final Context context, final WhisperModel model, final Locale locale, final InputStream audioStream, final TranscriptionCallback callback) {
         WhisperModel selectedModel = (model != null) ? model : WhisperModel.TINY;
         if (!ModelManager.isModelAvailable(context, selectedModel)) {

@@ -46,14 +46,34 @@ public interface WhisperBridge extends Library {
         }
     }
 
+    /**
+     * Initializes a native whisper context from a model file path.
+     *
+     * @param modelPath path to the model file on device storage
+     * @return pointer to native whisper context, or null if initialization failed
+     */
     @Nullable
     Pointer whisper_init_from_file(@NonNull String modelPath);
+
+    /**
+     * Frees the specified native whisper context pointer.
+     *
+     * @param context native whisper context pointer
+     */
     void whisper_free(@Nullable Pointer context);
 
     /**
      * Executes inference. Returns zero on success.
-     * tokenTimestamps enables native token alignment/timestamps.
-     * language specifies the preselected language code (e.g., "en", "de"), or null/empty for auto-detect.
+     *
+     * @param context native whisper context pointer
+     * @param samples audio float samples at 16 kHz mono
+     * @param sampleCount total sample count
+     * @param tokenTimestamps non-zero to enable native token alignment/timestamps
+     * @param language preselected language code (e.g. "en", "de") or null for auto-detect
+     * @param nThreads number of threads for execution
+     * @param strategy sampling strategy (0 = greedy, 1 = beam search)
+     * @param translate non-zero to translate to English, 0 otherwise
+     * @return status code (0 on success, non-zero on failure)
      */
     int whisper_bridge_transcribe(
             @Nullable Pointer context,
@@ -67,7 +87,19 @@ public interface WhisperBridge extends Library {
 
     /**
      * Executes inference with incremental segment and progress callbacks.
-     * language specifies the preselected language code (e.g., "en", "de"), or null/empty for auto-detect.
+     *
+     * @param context native whisper context pointer
+     * @param samples audio float samples at 16 kHz mono
+     * @param sampleCount total sample count
+     * @param tokenTimestamps non-zero to enable native token alignment/timestamps
+     * @param language preselected language code (e.g. "en", "de") or null for auto-detect
+     * @param nThreads number of threads for execution
+     * @param strategy sampling strategy (0 = greedy, 1 = beam search)
+     * @param translate non-zero to translate to English, 0 otherwise
+     * @param segmentCallback segment decoding callback listener or null
+     * @param progressCallback progress callback listener or null
+     * @param userData arbitrary user data pointer passed to callbacks
+     * @return status code (0 on success, non-zero on failure)
      */
     int whisper_bridge_transcribe_with_callback(
             @Nullable Pointer context,
@@ -82,31 +114,118 @@ public interface WhisperBridge extends Library {
             @Nullable WhisperProgressCallback progressCallback,
             @Nullable Pointer userData);
 
-    /** Returns non-zero if the model is multilingual, or zero if English-only. */
+    /**
+     * Checks if the model is multilingual.
+     *
+     * @param context native whisper context pointer
+     * @return non-zero if multilingual, zero if English-only
+     */
     int whisper_is_multilingual(@Nullable Pointer context);
 
-    /** Returns language ID for specified language string, or negative value if not found. */
+    /**
+     * Returns the language ID for the specified language ISO code string.
+     *
+     * @param lang language code string (e.g. "en", "de")
+     * @return language ID, or negative value if not found
+     */
     int whisper_lang_id(@Nullable String lang);
 
-    /** Returns detected language ID, or a negative value on failure. */
+    /**
+     * Detects language from audio samples.
+     *
+     * @param context native whisper context pointer
+     * @param samples audio float samples at 16 kHz mono
+     * @param sampleCount total sample count
+     * @return detected language ID, or negative value on failure
+     */
     int whisper_bridge_detect_language(
             @Nullable Pointer context, @NonNull float[] samples, int sampleCount);
 
+    /**
+     * Returns the total number of decoded speech segments.
+     *
+     * @param context native whisper context pointer
+     * @return total segment count
+     */
     int whisper_full_n_segments(@Nullable Pointer context);
+
+    /**
+     * Returns the start timestamp of a segment in native centiseconds (1 tick = 10 ms).
+     *
+     * @param context native whisper context pointer
+     * @param segmentIndex zero-based segment index
+     * @return start timestamp in centiseconds
+     */
     long whisper_full_get_segment_t0(@Nullable Pointer context, int segmentIndex);
+
+    /**
+     * Returns the end timestamp of a segment in native centiseconds (1 tick = 10 ms).
+     *
+     * @param context native whisper context pointer
+     * @param segmentIndex zero-based segment index
+     * @return end timestamp in centiseconds
+     */
     long whisper_full_get_segment_t1(@Nullable Pointer context, int segmentIndex);
+
+    /**
+     * Returns the decoded text string of a segment.
+     *
+     * @param context native whisper context pointer
+     * @param segmentIndex zero-based segment index
+     * @return segment text string, or null
+     */
     @Nullable
     String whisper_full_get_segment_text(@Nullable Pointer context, int segmentIndex);
 
+    /**
+     * Returns the number of tokens decoded within a segment.
+     *
+     * @param context native whisper context pointer
+     * @param segmentIndex zero-based segment index
+     * @return token count within segment
+     */
     int whisper_full_n_tokens(@Nullable Pointer context, int segmentIndex);
+
+    /**
+     * Returns the start timestamp of a token in native centiseconds (1 tick = 10 ms).
+     *
+     * @param context native whisper context pointer
+     * @param segmentIndex zero-based segment index
+     * @param tokenIndex zero-based token index within segment
+     * @return start timestamp in centiseconds
+     */
     long whisper_full_get_token_t0(
             @Nullable Pointer context, int segmentIndex, int tokenIndex);
+
+    /**
+     * Returns the end timestamp of a token in native centiseconds (1 tick = 10 ms).
+     *
+     * @param context native whisper context pointer
+     * @param segmentIndex zero-based segment index
+     * @param tokenIndex zero-based token index within segment
+     * @return end timestamp in centiseconds
+     */
     long whisper_full_get_token_t1(
             @Nullable Pointer context, int segmentIndex, int tokenIndex);
+
+    /**
+     * Returns the text string of a token within a segment.
+     *
+     * @param context native whisper context pointer
+     * @param segmentIndex zero-based segment index
+     * @param tokenIndex zero-based token index within segment
+     * @return token text string, or null
+     */
     @Nullable
     String whisper_full_get_token_text(
             @Nullable Pointer context, int segmentIndex, int tokenIndex);
 
+    /**
+     * Returns the language string corresponding to a language ID.
+     *
+     * @param languageId language ID
+     * @return ISO language code string, or null
+     */
     @Nullable
     String whisper_lang_str(int languageId);
 }

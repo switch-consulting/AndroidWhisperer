@@ -42,6 +42,7 @@ import java.util.concurrent.Executor;
  */
 public final class ModelManager {
 
+    /** Default directory name within internal storage where model files are saved. */
     public static final String DEFAULT_MODELS_DIR = "whisper_models";
 
     private ModelManager() {
@@ -50,6 +51,9 @@ public final class ModelManager {
 
     /**
      * Returns the internal storage directory where model files are saved.
+     *
+     * @param context the Android context
+     * @return internal storage directory for model files
      */
     @NonNull
     @SuppressWarnings({"ResultOfMethodCallIgnored", "ConstantConditions"})
@@ -67,6 +71,10 @@ public final class ModelManager {
     /**
      * Checks whether the specified Whisper model is available (present locally
      * or downloadable via a download URL).
+     *
+     * @param context the Android context
+     * @param model the Whisper model
+     * @return true if the model file exists locally or can be downloaded, false otherwise
      */
     public static boolean isModelAvailable(@Nullable Context context, @Nullable WhisperModel model) {
         if (context == null || model == null) {
@@ -96,8 +104,14 @@ public final class ModelManager {
     }
 
     /**
-     * Ensures the specified Whisper model is available locally, or downloaded to internal storage.
+     * Ensures the specified Whisper model is available locally, downloading it to internal storage if necessary.
      * Throws {@link WhisperModelNotAvailable} if the model is unavailable and cannot be downloaded.
+     *
+     * @param context the Android context
+     * @param model the Whisper model to ensure
+     * @return the local model file
+     * @throws IOException if downloading the model fails
+     * @throws WhisperModelNotAvailable if the model is not available locally or via URL
      */
     @NonNull
     public static File ensureModel(@NonNull Context context, @NonNull WhisperModel model) throws IOException {
@@ -228,6 +242,10 @@ public final class ModelManager {
 
     /**
      * Downloads a model file from the specified HTTP/HTTPS URL into targetFile.
+     *
+     * @param urlString direct download URL string
+     * @param targetFile destination file on local storage
+     * @throws IOException if downloading or writing the model file fails
      */
     public static void downloadModelFromUrl(@NonNull String urlString, @NonNull File targetFile) throws IOException {
         downloadModelFromUrl(urlString, targetFile, -1L, null);
@@ -235,6 +253,12 @@ public final class ModelManager {
 
     /**
      * Downloads a model file from the specified HTTP/HTTPS URL into targetFile, reporting download progress.
+     *
+     * @param urlString direct download URL string
+     * @param targetFile destination file on local storage
+     * @param expectedSize expected download size in bytes, or -1 if unknown
+     * @param listener callback listener for progress notifications or null
+     * @throws IOException if downloading or writing the model file fails
      */
     @SuppressWarnings("ResultOfMethodCallIgnored")
     public static void downloadModelFromUrl(
@@ -351,6 +375,9 @@ public final class ModelManager {
 
     /**
      * Returns a list of all model files currently stored in internal storage.
+     *
+     * @param context the Android context
+     * @return list of local model files
      */
     @NonNull
     @SuppressWarnings("unused")

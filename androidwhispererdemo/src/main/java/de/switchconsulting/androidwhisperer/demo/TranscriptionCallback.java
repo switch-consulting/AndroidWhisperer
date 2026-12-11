@@ -22,14 +22,53 @@ import de.switchconsulting.androidwhisperer.model.SegmentResult;
 import de.switchconsulting.androidwhisperer.model.TranscriptionResult;
 
 /**
+ * Callback interface for receiving transcription lifecycle events in the demo app.
+ *
  * @author Dirk Schnelle-Walka
  */
 public interface TranscriptionCallback {
+
+    /**
+     * Called when a new segment is decoded.
+     *
+     * @param segment the decoded segment result
+     * @param accumulatedTranscript the full accumulated transcript text
+     */
     void onNewSegment(SegmentResult segment, String accumulatedTranscript);
+
+    /**
+     * Called periodically with overall progress percentage.
+     *
+     * @param progressPercent progress percentage (0-100)
+     */
     void onProgress(int progressPercent);
+
+    /**
+     * Called when transcription succeeds with the final result.
+     *
+     * @param result the complete transcription result
+     */
     void onSuccess(TranscriptionResult result);
+
+    /**
+     * Called when an error occurs during transcription.
+     *
+     * @param e exception detailing the error
+     */
     void onError(Exception e);
+
+    /**
+     * Called when language auto-detection identifies the spoken language.
+     *
+     * @param locale the detected language locale
+     */
     default void onLanguageDetected(Locale locale) {}
+
+    /**
+     * Called when transcription is completed successfully.
+     *
+     * @param result the complete transcription result
+     */
     default void onTranscriptionCompleted(TranscriptionResult result) {
         onSuccess(result);
     }

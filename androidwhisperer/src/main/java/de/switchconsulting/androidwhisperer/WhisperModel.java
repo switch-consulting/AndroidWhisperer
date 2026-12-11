@@ -38,6 +38,7 @@ import java.util.Locale;
  */
 public class WhisperModel {
 
+    /** Base URL for downloading standard Whisper ggml models from HuggingFace. */
     public static final String HUGGINGFACE_BASE_URL =
             "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-";
 
@@ -54,9 +55,11 @@ public class WhisperModel {
             "mg", "as", "tt", "haw", "ln", "ha", "ba", "jw", "su", "yue"
     };
 
+    /** Unmodifiable list containing only the English locale. */
     public static final List<Locale> ENGLISH_LOCALES =
             Collections.singletonList(Locale.ENGLISH);
 
+    /** Unmodifiable list containing all supported multilingual locales. */
     public static final List<Locale> MULTILINGUAL_LOCALES;
 
     static {
@@ -75,15 +78,23 @@ public class WhisperModel {
         }
     }
 
-    // Predefined standard models
+    /** Predefined multilingual Tiny model (~78 MB). */
     public static final WhisperModel TINY = new WhisperModel("tiny", "ggml-tiny.bin", createUrl("tiny"), 77691713L, MULTILINGUAL_LOCALES);
+    /** Predefined English-only Tiny model (~78 MB). */
     public static final WhisperModel TINY_EN = new WhisperModel("tiny.en", "ggml-tiny.en.bin", createUrl("tiny.en"), 77704715L, ENGLISH_LOCALES);
+    /** Predefined multilingual Base model (~148 MB). */
     public static final WhisperModel BASE = new WhisperModel("base", "ggml-base.bin", createUrl("base"), 147951465L, MULTILINGUAL_LOCALES);
+    /** Predefined English-only Base model (~148 MB). */
     public static final WhisperModel BASE_EN = new WhisperModel("base.en", "ggml-base.en.bin", createUrl("base.en"), 147964211L, ENGLISH_LOCALES);
+    /** Predefined multilingual Small model (~488 MB). */
     public static final WhisperModel SMALL = new WhisperModel("small", "ggml-small.bin", createUrl("small"), 487601967L, MULTILINGUAL_LOCALES);
+    /** Predefined English-only Small model (~488 MB). */
     public static final WhisperModel SMALL_EN = new WhisperModel("small.en", "ggml-small.en.bin", createUrl("small.en"), 487614201L, ENGLISH_LOCALES);
+    /** Predefined multilingual Medium model (~1.5 GB). */
     public static final WhisperModel MEDIUM = new WhisperModel("medium", "ggml-medium.bin", createUrl("medium"), 1533763059L, MULTILINGUAL_LOCALES);
+    /** Predefined English-only Medium model (~1.5 GB). */
     public static final WhisperModel MEDIUM_EN = new WhisperModel("medium.en", "ggml-medium.en.bin", createUrl("medium.en"), 1533774781L, ENGLISH_LOCALES);
+    /** Predefined multilingual Large model (~3.1 GB). */
     public static final WhisperModel LARGE = new WhisperModel("large", "ggml-large.bin", createUrl("large"), 3094623691L, MULTILINGUAL_LOCALES);
 
     private final String variant;
@@ -192,16 +203,31 @@ public class WhisperModel {
         }
     }
 
+    /**
+     * Returns the model variant name (e.g. "tiny", "base", "small").
+     *
+     * @return variant name
+     */
     @NonNull
     public String getVariant() {
         return variant;
     }
 
+    /**
+     * Returns the model file name on device (e.g. "ggml-tiny.bin").
+     *
+     * @return file name
+     */
     @NonNull
     public String getFileName() {
         return fileName;
     }
 
+    /**
+     * Returns the direct download URL string for the model file, or {@code null} if custom/local.
+     *
+     * @return download URL string or null
+     */
     @Nullable
     public String getDownloadUrl() {
         return downloadUrl;
@@ -273,6 +299,9 @@ public class WhisperModel {
 
     /**
      * Returns the local {@link File} on the device where the model file is or will be stored.
+     *
+     * @param context the Android context
+     * @return model file location on device storage
      */
     @NonNull
     public File getFile(@NonNull Context context) {
@@ -281,6 +310,9 @@ public class WhisperModel {
 
     /**
      * Alias for {@link #getFile(Context)}, returns the local file on the device.
+     *
+     * @param context the Android context
+     * @return model file location on device storage
      */
     @NonNull
     public File getLocalFile(@NonNull Context context) {

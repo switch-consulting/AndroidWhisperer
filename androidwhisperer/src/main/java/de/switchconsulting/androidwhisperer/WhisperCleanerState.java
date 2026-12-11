@@ -28,11 +28,20 @@ final class WhisperCleanerState implements Runnable {
     private final WhisperBridge nativeApi;
     Pointer context;
 
+    /**
+     * Constructs a new cleaner state holding the native bridge and native context pointer.
+     *
+     * @param nativeApi the native bridge implementation
+     * @param context native context pointer to be released
+     */
     WhisperCleanerState(WhisperBridge nativeApi, Pointer context) {
         this.nativeApi = nativeApi;
         this.context = context;
     }
 
+    /**
+     * Executes native context cleanup by calling {@link WhisperBridge#whisper_free(Pointer)}.
+     */
     @Override
     public void run() {
         Pointer ptr = context;

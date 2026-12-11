@@ -34,11 +34,17 @@ import java.util.Arrays;
  */
 public class EnergyVoiceActivityDetector implements VoiceActivityDetector {
 
+    /** Default sample rate in Hz (16,000 Hz). */
     public static final int DEFAULT_SAMPLE_RATE = 16_000;
+    /** Default frame size in milliseconds (20 ms). */
     public static final int DEFAULT_FRAME_SIZE_MS = 20;
+    /** Default energy threshold in decibels relative to full scale (-35.0 dB FS). */
     public static final float DEFAULT_ENERGY_THRESHOLD_DB = -35.0f;
+    /** Default silence hangover duration in milliseconds (1500 ms). */
     public static final long DEFAULT_SILENCE_HANGOVER_MS = 1500L;
+    /** Default minimum speech duration in milliseconds required to trigger speech start (100 ms). */
     public static final long DEFAULT_MIN_SPEECH_DURATION_MS = 100L;
+    /** Floor decibel value for silence/zero energy (-100.0 dB FS). */
     public static final float MIN_DB_FS = -100.0f;
 
     private final int sampleRate;
@@ -263,6 +269,12 @@ public class EnergyVoiceActivityDetector implements VoiceActivityDetector {
         private long silenceHangoverMs = DEFAULT_SILENCE_HANGOVER_MS;
         private long minSpeechDurationMs = DEFAULT_MIN_SPEECH_DURATION_MS;
 
+        /**
+         * Sets the sample rate in Hz.
+         *
+         * @param sampleRate sample rate in Hz
+         * @return this builder instance
+         */
         public Builder setSampleRate(int sampleRate) {
             if (sampleRate <= 0) {
                 throw new IllegalArgumentException("Sample rate must be positive");
@@ -271,6 +283,12 @@ public class EnergyVoiceActivityDetector implements VoiceActivityDetector {
             return this;
         }
 
+        /**
+         * Sets the frame size in milliseconds.
+         *
+         * @param frameSizeMs frame size in ms
+         * @return this builder instance
+         */
         public Builder setFrameSizeMs(int frameSizeMs) {
             if (frameSizeMs <= 0) {
                 throw new IllegalArgumentException("Frame size must be positive");
@@ -279,11 +297,23 @@ public class EnergyVoiceActivityDetector implements VoiceActivityDetector {
             return this;
         }
 
+        /**
+         * Sets the energy threshold in dB FS.
+         *
+         * @param energyThresholdDb energy threshold in dB FS
+         * @return this builder instance
+         */
         public Builder setEnergyThresholdDb(float energyThresholdDb) {
             this.energyThresholdDb = energyThresholdDb;
             return this;
         }
 
+        /**
+         * Sets the silence hangover duration in milliseconds.
+         *
+         * @param silenceHangoverMs silence hangover duration in ms
+         * @return this builder instance
+         */
         public Builder setSilenceHangoverMs(long silenceHangoverMs) {
             if (silenceHangoverMs < 0) {
                 throw new IllegalArgumentException("Silence hangover duration cannot be negative");
@@ -292,6 +322,12 @@ public class EnergyVoiceActivityDetector implements VoiceActivityDetector {
             return this;
         }
 
+        /**
+         * Sets the minimum speech duration required to trigger speech start.
+         *
+         * @param minSpeechDurationMs minimum speech duration in ms
+         * @return this builder instance
+         */
         public Builder setMinSpeechDurationMs(long minSpeechDurationMs) {
             if (minSpeechDurationMs < 0) {
                 throw new IllegalArgumentException("Minimum speech duration cannot be negative");
@@ -300,6 +336,11 @@ public class EnergyVoiceActivityDetector implements VoiceActivityDetector {
             return this;
         }
 
+        /**
+         * Constructs and returns a new {@link EnergyVoiceActivityDetector} instance.
+         *
+         * @return new EnergyVoiceActivityDetector instance
+         */
         public EnergyVoiceActivityDetector build() {
             return new EnergyVoiceActivityDetector(this);
         }

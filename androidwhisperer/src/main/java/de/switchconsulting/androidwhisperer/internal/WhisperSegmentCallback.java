@@ -20,8 +20,20 @@ import com.sun.jna.Callback;
 import com.sun.jna.Pointer;
 
 /**
+ * JNA callback interface for receiving new segments decoded natively.
+ *
  * @author Dirk Schnelle-Walka
  */
 public interface WhisperSegmentCallback extends Callback {
+
+    /**
+     * Called whenever a new segment is decoded during native inference.
+     *
+     * @param segmentIndex zero-based segment index
+     * @param text decoded segment text
+     * @param t0Ms start timestamp in milliseconds
+     * @param t1Ms end timestamp in milliseconds
+     * @param userData arbitrary user data pointer
+     */
     void onNewSegment(int segmentIndex, String text, long t0Ms, long t1Ms, Pointer userData);
 }

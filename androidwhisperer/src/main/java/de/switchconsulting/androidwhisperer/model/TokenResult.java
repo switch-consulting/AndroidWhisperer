@@ -61,21 +61,42 @@ public final class TokenResult implements TranscriptionItem {
         return text;
     }
 
+    /**
+     * Returns the start time of this token in milliseconds.
+     *
+     * @return start time in ms
+     */
     @Override
     public long getStartMs() {
         return startMs;
     }
 
+    /**
+     * Returns the end time of this token in milliseconds.
+     *
+     * @return end time in ms
+     */
     @Override
     public long getEndMs() {
         return endMs;
     }
 
+    /**
+     * Returns the duration of this token in milliseconds.
+     *
+     * @return duration in ms
+     */
     @Override
     public long getDurationMs() {
         return durationMs;
     }
 
+    /**
+     * Returns a JSON object representation of this token result.
+     *
+     * @return JSON object containing type, text, startMs, endMs, and durationMs
+     * @throws JSONException if an error occurs while creating the JSON object
+     */
     @NonNull
     @Override
     public JSONObject toJSON() throws JSONException {

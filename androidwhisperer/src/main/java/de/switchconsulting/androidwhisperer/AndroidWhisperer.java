@@ -64,11 +64,16 @@ public final class AndroidWhisperer implements Closeable {
     private Object cleanable;
     private WhisperCleanerState cleanupState;
 
+    /** Constructs a new AndroidWhisperer instance using the default native bridge. */
     public AndroidWhisperer() {
         this(WhisperBridge.INSTANCE);
     }
 
-    /** Constructor useful for testing with an injected bridge implementation. */
+    /**
+     * Constructor useful for testing with an injected bridge implementation.
+     *
+     * @param nativeApi the native bridge implementation to use
+     */
     AndroidWhisperer(WhisperBridge nativeApi) {
         if (nativeApi == null) {
             throw new IllegalArgumentException("nativeApi == null");
@@ -76,14 +81,22 @@ public final class AndroidWhisperer implements Closeable {
         this.nativeApi = nativeApi;
     }
 
-    /** Registers a listener for incremental transcription updates. */
+    /**
+     * Registers a listener for incremental transcription updates.
+     *
+     * @param listener the transcription listener to register
+     */
     public void addListener(@Nullable TranscriptionListener listener) {
         if (listener != null) {
             listeners.add(listener);
         }
     }
 
-    /** Unregisters a previously added listener. */
+    /**
+     * Unregisters a previously added listener.
+     *
+     * @param listener the transcription listener to unregister
+     */
     public void removeListener(@Nullable TranscriptionListener listener) {
         if (listener != null) {
             listeners.remove(listener);
@@ -157,6 +170,10 @@ public final class AndroidWhisperer implements Closeable {
 
     /**
      * Checks whether the specified Whisper model is available.
+     *
+     * @param context the Android application context
+     * @param model the Whisper model to check
+     * @return true if the model is available locally or downloadable, false otherwise
      */
     @SuppressWarnings("unused")
     public static boolean isModelAvailable(@Nullable Context context, @Nullable WhisperModel model) {
@@ -165,6 +182,10 @@ public final class AndroidWhisperer implements Closeable {
 
     /**
      * Checks whether the specified Whisper model is downloaded locally on device storage.
+     *
+     * @param context the Android application context
+     * @param model the Whisper model to check
+     * @return true if the model file is available locally, false otherwise
      */
     @SuppressWarnings("unused")
     public static boolean isModelDownloaded(@Nullable Context context, @Nullable WhisperModel model) {
@@ -173,6 +194,10 @@ public final class AndroidWhisperer implements Closeable {
 
     /**
      * Checks whether the specified Whisper model file is physically stored on internal device storage.
+     *
+     * @param context the Android application context
+     * @param model the Whisper model to check
+     * @return true if the model file is physically stored on internal device storage, false otherwise
      */
     @SuppressWarnings("unused")
     public static boolean isModelDownloadedLocally(@Nullable Context context, @Nullable WhisperModel model) {
@@ -225,7 +250,12 @@ public final class AndroidWhisperer implements Closeable {
         initModel(modelFile.getAbsolutePath());
     }
 
-    /** Detects language and returns its code, e.g. "en" or "de". */
+    /**
+     * Detects language from input audio samples and returns its ISO 639-1 language code (e.g. "en" or "de").
+     *
+     * @param samples mono float PCM audio samples at 16 kHz
+     * @return the detected language code string
+     */
     @NonNull
     public synchronized String detectLanguage(@NonNull float[] samples) {
         requireModel();
@@ -246,7 +276,12 @@ public final class AndroidWhisperer implements Closeable {
         return language;
     }
 
-    /** Transcribes audio with the default pause-analysis options. */
+    /**
+     * Transcribes audio with default pause-analysis options.
+     *
+     * @param samples mono float PCM audio samples at 16 kHz
+     * @return the complete transcription result
+     */
     @NonNull
     public synchronized TranscriptionResult transcribe(@NonNull float[] samples) {
         return transcribe(samples, AndroidWhispererOptions.defaults());
@@ -565,6 +600,10 @@ public final class AndroidWhisperer implements Closeable {
     /**
      * Runs transcription and extracts segment- and/or token-level pauses.
      * Samples must already be mono float PCM at 16 kHz.
+     *
+     * @param samples mono float PCM audio samples at 16 kHz
+     * @param options transcription options or null for defaults
+     * @return the complete transcription result
      */
     @NonNull
     public synchronized TranscriptionResult transcribe(

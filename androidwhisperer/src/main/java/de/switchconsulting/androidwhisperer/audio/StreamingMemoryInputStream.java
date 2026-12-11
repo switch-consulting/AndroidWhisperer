@@ -33,6 +33,12 @@ class StreamingMemoryInputStream extends InputStream {
     private final AudioRecorder recorder;
     private int readOffset = 0;
 
+    /**
+     * Constructs a new StreamingMemoryInputStream for the given buffer and recorder.
+     *
+     * @param buffer in-memory output stream buffer
+     * @param recorder audio recorder instance generating the audio data
+     */
     StreamingMemoryInputStream(@NonNull MemoryBufferOutputStream buffer,
                               @NonNull AudioRecorder recorder) {
         this.buffer = buffer;

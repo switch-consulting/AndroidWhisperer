@@ -43,8 +43,11 @@ import java.io.OutputStream;
 public abstract class AudioRecorder {
 
     private static final String TAG = "AudioRecorder";
+    /** Standard audio sample rate required by Whisper (16,000 Hz). */
     public static final int SAMPLE_RATE = 16_000;
+    /** Mono channel input configuration. */
     public static final int CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO;
+    /** 16-bit PCM linear encoding. */
     public static final int AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT;
 
     private AudioRecord audioRecord;
@@ -195,17 +198,27 @@ public abstract class AudioRecorder {
     protected void onRecordingStopped() {
     }
 
-    /** Checks whether recording is currently active. */
+    /**
+     * Checks whether recording is currently active.
+     *
+     * @return true if recording is active, false otherwise
+     */
     public boolean isRecording() {
         return isRecording;
     }
 
-    /** Returns the active {@link RecordTarget}. */
+    /**
+     * Returns the active {@link RecordTarget}.
+     *
+     * @return record target enum
+     */
     @NonNull
     public abstract RecordTarget getRecordTarget();
 
     /**
      * Returns the output file if recorded on disk, or null if recorded in memory.
+     *
+     * @return output file or null
      */
     @Nullable
     public abstract File getOutputFile();
