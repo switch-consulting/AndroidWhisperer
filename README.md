@@ -1,11 +1,13 @@
 # AndroidWhisperer
 
-**AndroidWhisperer** is an Android library that provides a high-level, idiomatic Java API wrapping `whisper.cpp` for fast, local, on-device speech-to-text inference on Android.
+**AndroidWhisperer** is an Android library that provides a high-level, idiomatic Java and Kotlin API wrapping `whisper.cpp` for fast, local, on-device speech-to-text inference on Android.
 
 ## Goals & Features
 
 - **Local & Offline Speech Recognition**: Run OpenAI's Whisper models locally on Android devices without server dependencies or cloud latency.
 - **Ready-to-Use with Pre-Compiled Binaries**: Bundles pre-compiled native `whisper.cpp` engines optimized for **64-bit architectures** (`arm64-v8a` and `x86_64`). *Note: 32-bit architectures (`armeabi-v7a`, `x86`) are excluded as Whisper relies heavily on 64-bit ARM NEON/SIMD optimizations.* No native compilation or NDK is required for app developers.
+- **Asynchronous Execution & Coroutines Support**: Non-blocking background transcription using `CompletableFuture` (Java) and seamless Kotlin `Coroutines` (`Dispatchers.Default`), complete with real-time segment and progress callbacks (`TranscriptionListener`).
+- **Streaming Interface & Microphone Recorders**: Stream-based transcription via `InputStream` and built-in hardware `AudioRecorder` implementations (`MemoryAudioRecorder`, `FileAudioRecorder`, `WavFileAudioRecorder`) for live microphone recording.
 - **Built-in Model Management**: Easily download, verify, and manage quantized GGML models ready-to-use via `ModelManager` and `WhisperModel`.
 - **Language Auto-Detection**: Detect spoken languages directly from PCM sample arrays.
 - **Timestamp & Pause Analysis**: Extract segment-level and token-level timestamps, as well as automatic pause/silence analysis between speech segments or tokens.
@@ -62,10 +64,9 @@ dependencies {
 
 ---
 
+## 1. Engine Initialization & Model Management
 
-## Predefined Models
-
-The library includes built-in configurations via `WhisperModel` that point to quantized ggml model binaries hosted on Hugging Face:
+The library provides built-in model management via `ModelManager` and `WhisperModel` that automatically downloads, verifies, and initializes quantized GGML model binaries hosted on Hugging Face:
 
 | Constant | Variant | Approx. Disk Size | Languages | Recommended Purpose & Performance |
 | :--- | :--- | :--- | :--- | :--- |
@@ -79,11 +80,13 @@ The library includes built-in configurations via `WhisperModel` that point to qu
 | `WhisperModel.MEDIUM_EN` | `medium.en` | ~1.5 GB | English only | English-only counterpart of `medium`. |
 | `WhisperModel.LARGE` | `large` | ~2.9 GB | Multilingual (99+ langs) | Maximum Whisper accuracy; very demanding on mobile resources. |
 
+*For working Java and Kotlin code snippets, see [1. Initialize the Engine](#1-initialize-the-engine) under Code Examples below.*
+
 ---
 
-## Configuration Parameters
+## 2. Audio Preparation & Transcription Options
 
-Transcription behavior, performance, and pause analysis can be customized using `AndroidWhispererOptions`:
+Transcription behavior, language detection, CPU threading, and pause/silence analysis can be customized using `AndroidWhispererOptions`. Audio files or raw PCM buffers are resampled and normalized to 16 kHz mono float PCM required by Whisper using `AudioUtils`.
 
 | Option / Method | Description | Default Value |
 | :--- | :--- | :--- |
@@ -95,18 +98,58 @@ Transcription behavior, performance, and pause analysis can be customized using 
 | `withStrategy(SamplingStrategy)` | Sampling strategy (`SamplingStrategy.GREEDY` for fast decoding, `SamplingStrategy.BEAM_SEARCH` for higher accuracy). | `SamplingStrategy.GREEDY` |
 | `withTranslate(boolean)` | Whether to translate spoken audio in any supported language directly into English text. | `false` |
 
+*For working Java and Kotlin code snippets, see [2. Audio Preparation & Transcription (WAV / Samples / Bytes)](#2-audio-preparation--transcription-wav--samples--bytes) under Code Examples below.*
+
+---
+
+## 3. Real-Time Streaming Audio & AudioRecorder
+
+AndroidWhisperer provides a streaming audio interface that allows transcribing audio directly from an `InputStream` on-the-fly or in real time, avoiding the need to buffer complete WAV files into memory upfront.
+
+### How the Streaming Interface Works
+
+When calling `whisperer.transcribe(InputStream)` or `whisperer.transcribeAsync(InputStream)`, audio data is continuously read from the stream as 32-bit float PCM samples.
+
+Under the hood, the library uses specialized stream implementations for live recording:
+- **`StreamingFileInputStream`**: Used by file-backed recorders to stream audio from a physical file as it is being written.
+- **`StreamingMemoryInputStream`**: Used by in-memory recorders to stream audio from a dynamic RAM buffer as it is captured.
+
+While `AudioRecorder` is actively recording (`isRecording() == true`), these input streams wait for new audio data captured from the microphone thread. Whenever new PCM samples are written, the recorder notifies waiting stream readers (`notifyDataWritten()`), piping audio into the native transcription engine. When recording stops (`recorder.stopRecording()`), the stream drains all remaining bytes and signals end-of-file (`-1`).
+
+### AudioRecorder Functionality & Implementations
+
+The `AudioRecorder` abstract base class handles Android hardware microphone capture using `android.media.AudioRecord`, pre-configured specifically for Whisper:
+- **Sample Rate**: 16,000 Hz (`AudioRecorder.SAMPLE_RATE`)
+- **Channel Configuration**: Mono (`AudioFormat.CHANNEL_IN_MONO`)
+- **Audio Format**: 16-bit linear PCM (`AudioFormat.ENCODING_PCM_16BIT`)
+
+The library includes three concrete `AudioRecorder` implementations:
+
+| Recorder Class | Output Target | Description & Best Use Case |
+| :--- | :--- | :--- |
+| `MemoryAudioRecorder` | In-memory RAM buffer | Captures audio directly into memory (`MemoryBufferOutputStream`) with zero disk I/O. Ideal for low-latency live speech capture and privacy-conscious apps. |
+| `FileAudioRecorder` | Raw PCM file on disk | Writes raw 16-bit PCM audio directly to a specified `File`. Useful when storing raw PCM data for custom processing. |
+| `WavFileAudioRecorder` | Standard WAV file on disk | Writes a standard RIFF WAV file with a 44-byte header automatically finalized when recording stops (`startRecordingWav(...)`). Best when audio files must be saved and played back later. |
+
+Calling `recorder.getInputStream()` on any `AudioRecorder` instance returns an `InputStream` emitting 32-bit IEEE float PCM samples normalized to `[-1.0, 1.0]` at 16 kHz mono, ready to be passed directly to `whisperer.transcribe(...)` or `whisperer.transcribeAsync(...)`.
+
+*For working Java and Kotlin code snippets, see [3. Real-Time Streaming Audio & AudioRecorder](#3-real-time-streaming-audio--audiorecorder) under Code Examples below.*
+
 ---
 
 ## Code Examples
 
-### Java Example
+### 1. Initialize the Engine
 
-#### 1. Initialize the Engine
+<details>
+<summary><b>Java Example</b></summary>
 
 ```java
 import de.switchconsulting.androidwhisperer.AndroidWhisperer;
 import de.switchconsulting.androidwhisperer.ModelManager;
+import de.switchconsulting.androidwhisperer.ModelDownloadListener;
 import de.switchconsulting.androidwhisperer.WhisperModel;
+import java.io.File;
 
 AndroidWhisperer whisperer = new AndroidWhisperer();
 
@@ -130,14 +173,68 @@ ModelManager.ensureModelAsync(context, WhisperModel.BASE, new ModelDownloadListe
 });
 ```
 
-#### 2. Prepare Audio & Transcribe
+</details>
+
+<details>
+<summary><b>Kotlin Example</b></summary>
+
+```kotlin
+import android.content.Context
+import de.switchconsulting.androidwhisperer.AndroidWhisperer
+import de.switchconsulting.androidwhisperer.ModelDownloadListener
+import de.switchconsulting.androidwhisperer.ModelManager
+import de.switchconsulting.androidwhisperer.WhisperModel
+import java.io.File
+import suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+val whisperer = AndroidWhisperer()
+
+// Option A: Callback-based model download
+ModelManager.ensureModelAsync(context, WhisperModel.BASE, object : ModelDownloadListener {
+    override fun onSuccess(modelFile: File) {
+        // Initialize native engine when model file is ready
+        whisperer.init(context, WhisperModel.BASE)
+    }
+
+    override fun onProgress(bytesDownloaded: Long, totalBytes: Long) {
+        val progress = if (totalBytes > 0) (bytesDownloaded * 100 / totalBytes).toInt() else 0
+        println("Download progress: $progress%")
+    }
+
+    override fun onError(error: Exception) {
+        error.printStackTrace()
+    }
+})
+
+// Option B: Coroutine Suspending Function (Idiomatic Kotlin)
+suspend fun ensureModel(context: Context, model: WhisperModel): File =
+    suspendCancellableCoroutine { continuation ->
+        ModelManager.ensureModelAsync(context, model, object : ModelDownloadListener {
+            override fun onSuccess(modelFile: File) = continuation.resume(modelFile)
+            override fun onProgress(bytesDownloaded: Long, totalBytes: Long) {}
+            override fun onError(error: Exception) = continuation.resumeWithException(error)
+        })
+    }
+```
+
+</details>
+
+### 2. Audio Preparation & Transcription (WAV / Samples / Bytes)
+
+<details>
+<summary><b>Java Example</b></summary>
 
 ```java
+import de.switchconsulting.androidwhisperer.AndroidWhispererOptions;
+import de.switchconsulting.androidwhisperer.PauseMode;
 import de.switchconsulting.androidwhisperer.audio.AudioUtils;
 import de.switchconsulting.androidwhisperer.model.TranscriptionResult;
 import de.switchconsulting.androidwhisperer.model.SegmentResult;
 import de.switchconsulting.androidwhisperer.model.PauseSegment;
 import java.io.File;
+import java.io.InputStream;
 import java.util.Locale;
 
 // Load a 16-bit WAV file or convert raw PCM16 bytes
@@ -186,44 +283,16 @@ String lang = whisperer.detectLanguage(samples);
 whisperer.close();
 ```
 
----
+</details>
 
-### Kotlin Example
-
-#### 1. Initialize the Engine
-
-```kotlin
-import de.switchconsulting.androidwhisperer.AndroidWhisperer
-import de.switchconsulting.androidwhisperer.ModelDownloadListener
-import de.switchconsulting.androidwhisperer.ModelManager
-import de.switchconsulting.androidwhisperer.WhisperModel
-import java.io.File
-
-val whisperer = AndroidWhisperer()
-
-ModelManager.ensureModelAsync(context, WhisperModel.BASE, object : ModelDownloadListener {
-    override fun onSuccess(modelFile: File) {
-        // Initialize the native engine once the model file is available
-        whisperer.init(context, WhisperModel.BASE)
-    }
-
-    override fun onProgress(bytesDownloaded: Long, totalBytes: Long) {
-        val progress = if (totalBytes > 0) (bytesDownloaded * 100 / totalBytes).toInt() else 0
-        println("Download progress: $progress%")
-    }
-
-    override fun onError(error: Exception) {
-        error.printStackTrace()
-    }
-})
-```
-
-#### 2. Prepare Audio & Transcribe
+<details>
+<summary><b>Kotlin Example</b></summary>
 
 ```kotlin
 import de.switchconsulting.androidwhisperer.AndroidWhispererOptions
 import de.switchconsulting.androidwhisperer.audio.AudioUtils
 import de.switchconsulting.androidwhisperer.PauseMode
+import de.switchconsulting.androidwhisperer.model.PauseSegment
 import java.io.File
 import java.util.Locale
 
@@ -266,31 +335,114 @@ println("Detected language: $detectedLang")
 whisperer.close()
 ```
 
-#### 3. Using with Coroutines (Idiomatic Kotlin)
+</details>
+
+### 3. Real-Time Streaming Audio & AudioRecorder
+
+<details>
+<summary><b>Java Streaming Example</b></summary>
+
+```java
+import de.switchconsulting.androidwhisperer.AndroidWhisperer;
+import de.switchconsulting.androidwhisperer.TranscriptionListener;
+import de.switchconsulting.androidwhisperer.TranscriptionException;
+import de.switchconsulting.androidwhisperer.audio.AudioRecorder;
+import de.switchconsulting.androidwhisperer.audio.MemoryAudioRecorder;
+import de.switchconsulting.androidwhisperer.model.SegmentResult;
+import java.io.InputStream;
+
+// 1. Instantiate an AudioRecorder (e.g. MemoryAudioRecorder for in-memory buffer)
+AudioRecorder recorder = new MemoryAudioRecorder();
+
+// 2. Start recording microphone audio
+recorder.startRecording();
+
+// 3. (Optional) Register a listener for real-time segment feedback
+whisperer.addListener(new TranscriptionListener() {
+    @Override
+    public void onNewSegment(SegmentResult segment, String accumulatedTranscript) {
+        System.out.println("Live segment: " + segment.getText());
+        System.out.println("Accumulated text: " + accumulatedTranscript);
+    }
+
+    @Override
+    public void onProgress(int progressPercent) {
+        System.out.println("Progress: " + progressPercent + "%");
+    }
+
+    @Override
+    public void onError(TranscriptionException exception) {
+        exception.printStackTrace();
+    }
+});
+
+// 4. Stop recording when user finishes speaking
+recorder.stopRecording();
+
+// 5. Obtain the streaming InputStream from the recorder
+InputStream audioStream = recorder.getInputStream();
+
+// 6. Transcribe the audio stream asynchronously
+whisperer.transcribeAsync(audioStream)
+    .thenAccept(result -> {
+        System.out.println("Streaming transcript: " + result.getText());
+    })
+    .exceptionally(ex -> {
+        ex.printStackTrace();
+        return null;
+    });
+```
+
+</details>
+
+<details>
+<summary><b>Kotlin Streaming Example</b></summary>
 
 ```kotlin
+import de.switchconsulting.androidwhisperer.AndroidWhisperer
+import de.switchconsulting.androidwhisperer.TranscriptionListener
+import de.switchconsulting.androidwhisperer.TranscriptionException
+import de.switchconsulting.androidwhisperer.audio.MemoryAudioRecorder
+import de.switchconsulting.androidwhisperer.model.SegmentResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import suspendCancellableCoroutine
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
-// Awaiting model download as a suspending function:
-suspend fun ensureModel(context: Context, model: WhisperModel): File =
-    suspendCancellableCoroutine { continuation ->
-        ModelManager.ensureModelAsync(context, model, object : ModelDownloadListener {
-            override fun onSuccess(modelFile: File) = continuation.resume(modelFile)
-            override fun onProgress(bytesDownloaded: Long, totalBytes: Long) {}
-            override fun onError(error: Exception) = continuation.resumeWithException(error)
-        })
+// 1. Instantiate an AudioRecorder (e.g., MemoryAudioRecorder or WavFileAudioRecorder)
+val recorder = MemoryAudioRecorder()
+
+// 2. Start recording microphone audio
+recorder.startRecording()
+
+// 3. (Optional) Register a listener for real-time segment updates
+whisperer.addListener(object : TranscriptionListener {
+    override fun onNewSegment(segment: SegmentResult, accumulatedTranscript: String) {
+        println("Live segment: ${segment.text}")
+        println("Current transcript: $accumulatedTranscript")
     }
 
-// Offloading transcription to Dispatchers.Default / IO:
-suspend fun transcribeAudio(whisperer: AndroidWhisperer, samples: FloatArray) =
-    withContext(Dispatchers.Default) {
-        whisperer.transcribe(samples)
+    override fun onProgress(progressPercent: Int) {
+        println("Progress: $progressPercent%")
     }
+
+    override fun onError(exception: TranscriptionException) {
+        exception.printStackTrace()
+    }
+})
+
+// 4. Stop recording when user finishes speaking
+recorder.stopRecording()
+
+// 5. Obtain the streaming InputStream
+val audioStream = recorder.getInputStream()
+
+// 6. Transcribe the streaming input (offloaded to background thread/coroutine)
+val result = withContext(Dispatchers.Default) {
+    whisperer.transcribe(audioStream)
+}
+println("Final Transcript: ${result.text}")
 ```
+
+</details>
 
 ---
 
