@@ -64,7 +64,7 @@ dependencies {
 
 ---
 
-## 1. Engine Initialization & Model Management
+## Engine Initialization & Model Management
 
 The library provides built-in model management via `ModelManager` and `WhisperModel` that automatically downloads, verifies, and initializes quantized GGML model binaries hosted on Hugging Face:
 
@@ -80,11 +80,11 @@ The library provides built-in model management via `ModelManager` and `WhisperMo
 | `WhisperModel.MEDIUM_EN` | `medium.en` | ~1.5 GB | English only | English-only counterpart of `medium`. |
 | `WhisperModel.LARGE` | `large` | ~2.9 GB | Multilingual (99+ langs) | Maximum Whisper accuracy; very demanding on mobile resources. |
 
-*For working Java and Kotlin code snippets, see [1. Initialize the Engine](#1-initialize-the-engine) under Code Examples below.*
+*For working Java and Kotlin code snippets, see [Initialize the Engine](#initialize-the-engine) under Code Examples below.*
 
 ---
 
-## 2. Audio Preparation & Transcription Options
+## Audio Preparation & Transcription Options
 
 Transcription behavior, language detection, CPU threading, and pause/silence analysis can be customized using `AndroidWhispererOptions`. Audio files or raw PCM buffers are resampled and normalized to 16 kHz mono float PCM required by Whisper using `AudioUtils`.
 
@@ -98,11 +98,11 @@ Transcription behavior, language detection, CPU threading, and pause/silence ana
 | `withStrategy(SamplingStrategy)` | Sampling strategy (`SamplingStrategy.GREEDY` for fast decoding, `SamplingStrategy.BEAM_SEARCH` for higher accuracy). | `SamplingStrategy.GREEDY` |
 | `withTranslate(boolean)` | Whether to translate spoken audio in any supported language directly into English text. | `false` |
 
-*For working Java and Kotlin code snippets, see [2. Audio Preparation & Transcription (WAV / Samples / Bytes)](#2-audio-preparation--transcription-wav--samples--bytes) under Code Examples below.*
+*For working Java and Kotlin code snippets, see [Audio Preparation & Transcription (WAV / Samples / Bytes)](#audio-preparation--transcription-wav--samples--bytes) under Code Examples below.*
 
 ---
 
-## 3. Real-Time Streaming Audio & AudioRecorder
+## Real-Time Streaming Audio & AudioRecorder
 
 AndroidWhisperer provides a streaming audio interface that allows transcribing audio directly from an `InputStream` on-the-fly or in real time, avoiding the need to buffer complete WAV files into memory upfront.
 
@@ -133,13 +133,13 @@ The library includes three concrete `AudioRecorder` implementations:
 
 Calling `recorder.getInputStream()` on any `AudioRecorder` instance returns an `InputStream` emitting 32-bit IEEE float PCM samples normalized to `[-1.0, 1.0]` at 16 kHz mono, ready to be passed directly to `whisperer.transcribe(...)` or `whisperer.transcribeAsync(...)`.
 
-*For working Java and Kotlin code snippets, see [3. Real-Time Streaming Audio & AudioRecorder](#3-real-time-streaming-audio--audiorecorder) under Code Examples below.*
+*For working Java and Kotlin code snippets, see [Real-Time Streaming Audio & AudioRecorder](#real-time-streaming-audio--audiorecorder) under Code Examples below.*
 
 ---
 
 ## Code Examples
 
-### 1. Initialize the Engine
+### Initialize the Engine
 
 <details>
 <summary><b>Java Example</b></summary>
@@ -221,7 +221,7 @@ suspend fun ensureModel(context: Context, model: WhisperModel): File =
 
 </details>
 
-### 2. Audio Preparation & Transcription (WAV / Samples / Bytes)
+### Audio Preparation & Transcription (WAV / Samples / Bytes)
 
 <details>
 <summary><b>Java Example</b></summary>
@@ -337,7 +337,7 @@ whisperer.close()
 
 </details>
 
-### 3. Real-Time Streaming Audio & AudioRecorder
+### Real-Time Streaming Audio & AudioRecorder
 
 <details>
 <summary><b>Java Streaming Example</b></summary>
