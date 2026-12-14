@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - Audio Stream Transcription, Specialized Recorders & Voice Activity Detection
+
+### Added
+- Stream transcription support in `AndroidWhisperer` allowing direct `InputStream` processing (`transcribe(InputStream)` and `transcribeAsync(InputStream)`).
+- `VoiceActivityDetector` interface and `EnergyVoiceActivityDetector` implementation for RMS-based Voice Activity Detection.
+- Abstract `AudioRecorder` base class with specialized microphone recording implementations capable of real-time buffer reading and writing:
+  - `MemoryAudioRecorder`: Captures microphone audio directly into a dynamic in-memory buffer (`MemoryBufferOutputStream`).
+  - `FileAudioRecorder`: Streams raw 16-bit PCM audio directly to disk.
+  - `WavFileAudioRecorder`: Records standard RIFF WAV files with automated header generation upon completion.
+- Specialized streaming input stream implementations (`StreamingMemoryInputStream`, `StreamingFileInputStream`, `PcmToFloatInputStream`) enabling concurrent live buffer writing and stream reading.
+- Comprehensive Javadoc documentation across all library public APIs, native JNI bridges, and demo application classes.
+- Unit test suite expansion covering streaming input streams, audio recorder deadlocks, and RMS VAD calculation.
+
+### Changed
+- Switched byte array and stream transcription audio processing pipelines to normalized 32-bit float PCM format.
+- Moved `AudioUtils` and audio processing components into `de.switchconsulting.androidwhisperer.audio` package.
+- Migrated external library dependencies to Gradle Version Catalog (`gradle/libs.versions.toml`).
+- Updated `README.md` documentation with stream processing guides, `AudioRecorder` details, and idiomatic Kotlin Coroutine examples.
+
+### Fixed
+- Fixed thread synchronization issues in `AudioRecorder` to prevent deadlocks under high-concurrency recording and stream consumption.
+- Tightened nullability annotations (`@NonNull`, `@Nullable`) and explicit checks across JNI `WhisperBridge`, `ModelManager`, and `WhisperModel`.
+
 ## [0.2.0] - Decoding Options, Audio Translation & Unified Timeline
 
 ### Added
