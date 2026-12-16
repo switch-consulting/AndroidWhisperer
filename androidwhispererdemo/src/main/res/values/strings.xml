@@ -37,4 +37,5 @@
     <string name="live_transcription_header">--- Live Transcription (%1$s) ---\n%2$s</string>
     <string name="error_during_transcription">Error during transcription:\n%1$s</string>
     <string name="transcription_error_toast">Transcription error: %1$s</string>
+    <string name="btn_start_service">Start SpeechRecognizer (Service)</string>
 </resources>

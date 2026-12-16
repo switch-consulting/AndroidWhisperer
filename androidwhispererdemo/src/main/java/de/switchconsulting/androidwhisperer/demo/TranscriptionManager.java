@@ -20,6 +20,7 @@ import android.content.Context;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import org.json.JSONException;
 
@@ -33,18 +34,104 @@ import de.switchconsulting.androidwhisperer.ModelManager;
 import de.switchconsulting.androidwhisperer.PauseMode;
 import de.switchconsulting.androidwhisperer.TranscriptionException;
 import de.switchconsulting.androidwhisperer.TranscriptionListener;
+import de.switchconsulting.androidwhisperer.WhisperExecutors;
 import de.switchconsulting.androidwhisperer.WhisperModel;
 import de.switchconsulting.androidwhisperer.WhisperModelNotAvailable;
 import de.switchconsulting.androidwhisperer.model.SegmentResult;
 import de.switchconsulting.androidwhisperer.model.TranscriptionResult;
 
 /**
- * Helper manager in the demo app to handle asynchronous background transcription requests.
+ * Helper manager in the demo app to handle asynchronous background transcription requests and live microphone listening.
  *
  * @author Dirk Schnelle-Walka
  */
 public class TranscriptionManager {
     private static final String TAG = "TranscriptionManager";
+
+    private static AndroidWhisperer activeWhisperer;
+
+    /**
+     * Starts live microphone listening and recording using the specified model and locale.
+     *
+     * @param context the Android context
+     * @param model the Whisper model
+     * @param locale optional target language locale or null for auto-detect
+     * @param callback the callback listener
+     */
+    public static synchronized void startLiveListening(
+            @NonNull final Context context,
+            @Nullable final WhisperModel model,
+            @Nullable final Locale locale,
+            @Nullable final TranscriptionCallback callback) {
+        WhisperModel selectedModel = (model != null) ? model : WhisperModel.TINY;
+        if (!ModelManager.isModelAvailable(context, selectedModel)) {
+            if (callback != null) {
+                callback.onError(new WhisperModelNotAvailable("Whisper model '" + selectedModel.getVariant() + "' is not available."));
+            }
+            return;
+        }
+
+        if (activeWhisperer != null) {
+            try {
+                activeWhisperer.close();
+            } catch (Exception ignored) {
+            }
+            activeWhisperer = null;
+        }
+
+        CompletableFuture.runAsync(() -> {
+            try {
+                AndroidWhisperer whisperer = new AndroidWhisperer();
+                if (callback != null) {
+                    attachListener(whisperer, callback);
+                }
+                whisperer.init(context, selectedModel);
+
+                AndroidWhispererOptions options = AndroidWhispererOptions.defaults()
+                        .withPauseMode(PauseMode.BOTH)
+                        .withSegmentPauseThresholdMs(300)
+                        .withTokenPauseThresholdMs(100)
+                        .withLocale(locale);
+
+                whisperer.startListening(options);
+                synchronized (TranscriptionManager.class) {
+                    activeWhisperer = whisperer;
+                }
+            } catch (Exception e) {
+                if (callback != null) {
+                    callback.onError(e);
+                }
+            }
+        }, WhisperExecutors.getDefaultExecutor());
+    }
+
+    /**
+     * Stops live microphone listening and transcribes the recorded audio.
+     *
+     * @param callback the callback listener
+     */
+    public static synchronized void stopLiveListening(@Nullable final TranscriptionCallback callback) {
+        AndroidWhisperer whispererToStop = activeWhisperer;
+        activeWhisperer = null;
+
+        if (whispererToStop == null) {
+            if (callback != null) {
+                callback.onError(new IllegalStateException("No active recording session"));
+            }
+            return;
+        }
+
+        whispererToStop.stopListening().whenComplete((result, throwable) -> {
+            try {
+                handleCompletion(result, throwable, callback);
+            } finally {
+                try {
+                    whispererToStop.close();
+                } catch (Exception ignored) {
+                }
+            }
+        });
+    }
 
     /**
      * Transcribes audio stream using default Tiny model and auto language detection.

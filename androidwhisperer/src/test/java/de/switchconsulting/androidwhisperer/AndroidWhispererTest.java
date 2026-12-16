@@ -640,7 +640,7 @@ public class AndroidWhispererTest {
 
 
     @Test
-    public void transcribe_byteArray_pcmBytes_success() throws Exception {
+    public void transcribe_byteArray_pcmBytes_success() {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
@@ -664,14 +664,12 @@ public class AndroidWhispererTest {
     }
 
     @Test(expected = NullPointerException.class)
+    @SuppressWarnings("ConstantConditions")
     public void transcribe_byteArray_null_throws() {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> switch (method.getName()) {
-                    case "whisper_init_from_file" -> new Pointer(999L);
-                    default -> defaultProxyReturn(proxy, method, args);
-                });
+                (proxy, method, args) -> "whisper_init_from_file".equals(method.getName()) ? new Pointer(999L) : defaultProxyReturn(proxy, method, args));
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
             w.initModelFromFile(new File("dummy.bin"));
@@ -685,10 +683,7 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> switch (method.getName()) {
-                    case "whisper_init_from_file" -> new Pointer(999L);
-                    default -> defaultProxyReturn(proxy, method, args);
-                });
+                (proxy, method, args) -> "whisper_init_from_file".equals(method.getName()) ? new Pointer(999L) : defaultProxyReturn(proxy, method, args));
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
             w.initModelFromFile(new File("dummy.bin"));
@@ -700,14 +695,12 @@ public class AndroidWhispererTest {
     }
 
     @Test(expected = TranscriptionException.class)
+    @SuppressWarnings("ConstantConditions")
     public void transcribe_inputStream_null_throws() {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> switch (method.getName()) {
-                    case "whisper_init_from_file" -> new Pointer(999L);
-                    default -> defaultProxyReturn(proxy, method, args);
-                });
+                (proxy, method, args) -> "whisper_init_from_file".equals(method.getName()) ? new Pointer(999L) : defaultProxyReturn(proxy, method, args));
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
             w.initModelFromFile(new File("dummy.bin"));
@@ -721,10 +714,7 @@ public class AndroidWhispererTest {
         WhisperBridge bridge = (WhisperBridge) Proxy.newProxyInstance(
                 WhisperBridge.class.getClassLoader(),
                 new Class<?>[]{WhisperBridge.class},
-                (proxy, method, args) -> switch (method.getName()) {
-                    case "whisper_init_from_file" -> new Pointer(999L);
-                    default -> defaultProxyReturn(proxy, method, args);
-                });
+                (proxy, method, args) -> "whisper_init_from_file".equals(method.getName()) ? new Pointer(999L) : defaultProxyReturn(proxy, method, args));
 
         try (AndroidWhisperer w = new AndroidWhisperer(bridge)) {
             w.initModelFromFile(new File("dummy.bin"));
@@ -961,6 +951,35 @@ public class AndroidWhispererTest {
             assertNotNull(result);
             assertEquals(Locale.GERMAN, result.getLanguage());
             assertNull(result.getTranslatedLanguage());
+        }
+    }
+
+    private WhisperBridge createDummyBridge() {
+        return (WhisperBridge) Proxy.newProxyInstance(
+                WhisperBridge.class.getClassLoader(),
+                new Class<?>[]{WhisperBridge.class},
+                AndroidWhispererTest::defaultProxyReturn);
+    }
+
+    @Test
+    public void isListening_initiallyFalse() {
+        try (AndroidWhisperer w = new AndroidWhisperer(createDummyBridge())) {
+            assertFalse(w.isListening());
+        }
+    }
+
+    @Test(expected = IllegalStateException.class)
+    public void stopListening_whenNotListening_throwsIllegalStateException() {
+        try (AndroidWhisperer w = new AndroidWhisperer(createDummyBridge())) {
+            w.stopListening();
+        }
+    }
+
+    @Test
+    public void cancelListening_whenNotListening_succeedsWithoutError() {
+        try (AndroidWhisperer w = new AndroidWhisperer(createDummyBridge())) {
+            w.cancelListening();
+            assertFalse(w.isListening());
         }
     }
 }

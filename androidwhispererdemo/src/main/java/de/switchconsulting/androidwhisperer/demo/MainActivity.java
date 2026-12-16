@@ -17,8 +17,13 @@
 package de.switchconsulting.androidwhisperer.demo;
 
 import android.Manifest;
+import android.content.ComponentName;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
@@ -34,7 +39,6 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
 import java.io.File;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -42,7 +46,7 @@ import java.util.Locale;
 import de.switchconsulting.androidwhisperer.ModelDownloadListener;
 import de.switchconsulting.androidwhisperer.ModelManager;
 import de.switchconsulting.androidwhisperer.WhisperModel;
-import de.switchconsulting.androidwhisperer.audio.WavFileAudioRecorder;
+import de.switchconsulting.androidwhisperer.service.WhisperRecognitionService;
 import de.switchconsulting.androidwhisperer.model.PauseSegment;
 import de.switchconsulting.androidwhisperer.model.SegmentResult;
 import de.switchconsulting.androidwhisperer.model.TokenResult;
@@ -83,8 +87,8 @@ public class MainActivity extends AppCompatActivity {
 
     private WhisperModel selectedModel = WhisperModel.TINY;
     private Locale selectedLocale = null;
-    private WavFileAudioRecorder audioRecorder;
     private boolean isRecording = false;
+    private SpeechRecognizer speechRecognizer;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -99,10 +103,9 @@ public class MainActivity extends AppCompatActivity {
         pbDownload = findViewById(R.id.pbDownload);
         tvDownloadProgress = findViewById(R.id.tvDownloadProgress);
         btnRecord = findViewById(R.id.btnRecord);
+        Button btnSpeechService = findViewById(R.id.btnSpeechService);
         tvStatus = findViewById(R.id.tvStatus);
         tvResults = findViewById(R.id.tvResults);
-
-        audioRecorder = new WavFileAudioRecorder();
 
         setupSpinner();
         setupLanguageSpinner();
@@ -117,6 +120,8 @@ public class MainActivity extends AppCompatActivity {
                 stopRecordingAndTranscribe();
             }
         });
+
+        btnSpeechService.setOnClickListener(v -> startSpeechRecognizerService());
     }
 
     private void setupLanguageSpinner() {
@@ -323,7 +328,6 @@ public class MainActivity extends AppCompatActivity {
 
     private void startRecording() {
         try {
-            audioRecorder.startRecordingWav(getCacheDir(), "recorded_audio.wav");
             isRecording = true;
             spinnerModel.setEnabled(false);
             spinnerLanguage.setEnabled(false);
@@ -333,30 +337,24 @@ public class MainActivity extends AppCompatActivity {
             tvStatus.setText(R.string.status_recording);
             tvResults.setText(R.string.recording_audio_speak_now);
             tvDetectedLanguage.setVisibility(View.GONE);
+
+            TranscriptionManager.startLiveListening(this, selectedModel, selectedLocale, createTranscriptionCallback());
         } catch (Exception e) {
             Toast.makeText(this, getString(R.string.recording_failed, e.getMessage()), Toast.LENGTH_LONG).show();
         }
     }
 
     private void stopRecordingAndTranscribe() {
-        audioRecorder.stopRecording();
         isRecording = false;
         btnRecord.setText(R.string.start_recording);
         tvStatus.setText(R.string.status_transcribing);
         tvResults.setText(getString(R.string.transcribing_audio_with_model, selectedModel.getVariant()));
 
-        InputStream audioStream;
-        try {
-            audioStream = audioRecorder.getInputStream();
-        } catch (Exception e) {
-            spinnerModel.setEnabled(true);
-            spinnerLanguage.setEnabled(true);
-            tvStatus.setText(R.string.status_ready);
-            tvResults.setText(getString(R.string.error_during_transcription, e.getMessage()));
-            return;
-        }
+        TranscriptionManager.stopLiveListening(createTranscriptionCallback());
+    }
 
-        TranscriptionManager.transcribeAudio(this, selectedModel, selectedLocale, audioStream, new TranscriptionCallback() {
+    private TranscriptionCallback createTranscriptionCallback() {
+        return new TranscriptionCallback() {
             @Override
             public void onNewSegment(final SegmentResult segment, final String accumulatedTranscript) {
                 runOnUiThread(() -> tvResults.setText(getString(R.string.live_transcription_header, selectedModel.getVariant(), accumulatedTranscript)));
@@ -427,6 +425,95 @@ public class MainActivity extends AppCompatActivity {
                     Toast.makeText(MainActivity.this, getString(R.string.transcription_error_toast, errorMsg), Toast.LENGTH_LONG).show();
                 });
             }
-        });
+        };
+    }
+
+    private void startSpeechRecognizerService() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(
+                    this,
+                    new String[]{Manifest.permission.RECORD_AUDIO},
+                    REQUEST_RECORD_AUDIO_PERMISSION
+            );
+            return;
+        }
+
+        if (speechRecognizer == null) {
+            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(
+                    this,
+                    new ComponentName(this, WhisperRecognitionService.class)
+            );
+            speechRecognizer.setRecognitionListener(new RecognitionListener() {
+                @Override
+                public void onReadyForSpeech(Bundle params) {
+                    tvStatus.setText("SpeechRecognizer: Ready");
+                }
+
+                @Override
+                public void onBeginningOfSpeech() {
+                    tvStatus.setText("SpeechRecognizer: Listening...");
+                    tvResults.setText("SpeechRecognizer listening...");
+                }
+
+                @Override
+                public void onRmsChanged(float rmsdB) {
+                }
+
+                @Override
+                public void onBufferReceived(byte[] buffer) {
+                }
+
+                @Override
+                public void onEndOfSpeech() {
+                    tvStatus.setText("SpeechRecognizer: Processing...");
+                    tvResults.setText("SpeechRecognizer processing audio...");
+                }
+
+                @Override
+                public void onError(int error) {
+                    tvStatus.setText("SpeechRecognizer Error: " + error);
+                    tvResults.setText("SpeechRecognizer returned error code: " + error);
+                }
+
+                @Override
+                public void onResults(Bundle results) {
+                    tvStatus.setText(R.string.status_ready);
+                    ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (matches != null && !matches.isEmpty()) {
+                        tvResults.setText("SpeechRecognizer Result:\n" + matches.get(0));
+                    }
+                }
+
+                @Override
+                public void onPartialResults(Bundle partialResults) {
+                    ArrayList<String> matches = partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (matches != null && !matches.isEmpty()) {
+                        tvResults.setText("SpeechRecognizer Partial:\n" + matches.get(0));
+                    }
+                }
+
+                @Override
+                public void onEvent(int eventType, Bundle params) {
+                }
+            });
+        }
+
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(WhisperRecognitionService.EXTRA_MODEL, selectedModel.getVariant());
+        if (selectedLocale != null) {
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, selectedLocale.toLanguageTag());
+        }
+        speechRecognizer.startListening(intent);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (speechRecognizer != null) {
+            speechRecognizer.destroy();
+            speechRecognizer = null;
+        }
     }
 }

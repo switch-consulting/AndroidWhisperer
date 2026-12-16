@@ -102,6 +102,15 @@
         android:backgroundTint="@android:color/holo_blue_dark"
         android:textColor="@android:color/white" />
 
+    <Button
+        android:id="@+id/btnSpeechService"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/btn_start_service"
+        android:backgroundTint="@android:color/holo_purple"
+        android:textColor="@android:color/white" />
+
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

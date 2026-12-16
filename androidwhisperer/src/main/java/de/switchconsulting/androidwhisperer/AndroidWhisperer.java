@@ -24,7 +24,9 @@ import androidx.annotation.WorkerThread;
 
 import com.sun.jna.Pointer;
 
+import de.switchconsulting.androidwhisperer.audio.AudioRecorder;
 import de.switchconsulting.androidwhisperer.audio.AudioUtils;
+import de.switchconsulting.androidwhisperer.audio.MemoryAudioRecorder;
 import de.switchconsulting.androidwhisperer.internal.WhisperBridge;
 import de.switchconsulting.androidwhisperer.internal.WhisperProgressCallback;
 import de.switchconsulting.androidwhisperer.internal.WhisperSegmentCallback;
@@ -63,6 +65,9 @@ public final class AndroidWhisperer implements Closeable {
     private boolean closed;
     private Object cleanable;
     private WhisperCleanerState cleanupState;
+    private AudioRecorder activeRecorder;
+    private AndroidWhispererOptions activeListeningOptions;
+    private boolean isListening = false;
 
     /** Constructs a new AndroidWhisperer instance using the default native bridge. */
     public AndroidWhisperer() {
@@ -573,6 +578,96 @@ public final class AndroidWhisperer implements Closeable {
         return CompletableFuture.supplyAsync(() -> transcribe(stream, options), exec);
     }
 
+    /**
+     * Starts listening and recording audio from the microphone using default options.
+     *
+     * @throws IOException if audio recording fails to start
+     */
+    public synchronized void startListening() throws IOException {
+        startListening(AndroidWhispererOptions.defaults());
+    }
+
+    /**
+     * Starts listening and recording audio from the microphone with the specified options.
+     *
+     * @param options transcription options to use when listening stops
+     * @throws IOException if audio recording fails to start
+     */
+    public synchronized void startListening(@Nullable AndroidWhispererOptions options) throws IOException {
+        ensureOpen();
+        if (isListening) {
+            throw new IllegalStateException("Already listening");
+        }
+        MemoryAudioRecorder recorder = new MemoryAudioRecorder();
+        recorder.startRecording();
+        this.activeRecorder = recorder;
+        this.activeListeningOptions = options;
+        this.isListening = true;
+    }
+
+    /**
+     * Returns true if audio recording is currently active.
+     *
+     * @return true if currently listening, false otherwise
+     */
+    public synchronized boolean isListening() {
+        return isListening;
+    }
+
+    /**
+     * Stops audio recording and asynchronously transcribes the captured audio.
+     *
+     * @return a CompletableFuture resolving to the transcription result
+     */
+    @NonNull
+    public synchronized CompletableFuture<TranscriptionResult> stopListening() {
+        return stopListening(null);
+    }
+
+    /**
+     * Stops audio recording and asynchronously transcribes the captured audio using the specified executor.
+     *
+     * @param executor optional custom executor to run the transcription task
+     * @return a CompletableFuture resolving to the transcription result
+     */
+    @NonNull
+    public synchronized CompletableFuture<TranscriptionResult> stopListening(@Nullable Executor executor) {
+        if (!isListening || activeRecorder == null) {
+            throw new IllegalStateException("Not currently listening");
+        }
+        AudioRecorder recorderToStop = activeRecorder;
+        AndroidWhispererOptions options = activeListeningOptions;
+
+        this.activeRecorder = null;
+        this.activeListeningOptions = null;
+        this.isListening = false;
+
+        recorderToStop.stopRecording();
+        try {
+            InputStream stream = recorderToStop.getInputStream();
+            return transcribeAsync(stream, options, executor);
+        } catch (Exception e) {
+            CompletableFuture<TranscriptionResult> failed = new CompletableFuture<>();
+            failed.completeExceptionally(e);
+            return failed;
+        }
+    }
+
+    /**
+     * Cancels an active audio recording session without transcribing.
+     */
+    public synchronized void cancelListening() {
+        if (activeRecorder != null) {
+            try {
+                activeRecorder.stopRecording();
+            } catch (Exception ignored) {
+            }
+            activeRecorder = null;
+        }
+        activeListeningOptions = null;
+        isListening = false;
+    }
+
     private boolean isLocaleSupportedByModel(Locale locale) {
         if (locale == null) {
             return false;
@@ -858,6 +953,7 @@ public final class AndroidWhisperer implements Closeable {
     public synchronized void close() {
         if (closed) return;
         closed = true;
+        cancelListening();
 
         if (cleanable != null) {
             WhisperCleaner.clean(cleanable);
