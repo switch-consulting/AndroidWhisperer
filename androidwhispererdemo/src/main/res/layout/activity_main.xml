@@ -111,6 +111,15 @@
         android:backgroundTint="@android:color/holo_purple"
         android:textColor="@android:color/white" />
 
+    <Button
+        android:id="@+id/btnVoiceIntent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/btn_start_voice_intent"
+        android:backgroundTint="@android:color/holo_orange_dark"
+        android:textColor="@android:color/white" />
+
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

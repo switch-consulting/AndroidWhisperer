@@ -38,4 +38,17 @@
     <string name="error_during_transcription">Error during transcription:\n%1$s</string>
     <string name="transcription_error_toast">Transcription error: %1$s</string>
     <string name="btn_start_service">Start SpeechRecognizer (Service)</string>
+    <string name="btn_start_voice_intent">Start Voice Activity (Intent)</string>
+
+    <string name="voice_intent_result">Voice Activity Intent Result:\n%1$s</string>
+    <string name="voice_intent_canceled">Voice Activity Intent Canceled</string>
+    <string name="speech_recognizer_ready">SpeechRecognizer: Ready</string>
+    <string name="speech_recognizer_listening">SpeechRecognizer: Listening...</string>
+    <string name="speech_recognizer_listening_results">SpeechRecognizer listening...</string>
+    <string name="speech_recognizer_processing">SpeechRecognizer: Processing...</string>
+    <string name="speech_recognizer_processing_audio">SpeechRecognizer processing audio...</string>
+    <string name="speech_recognizer_error">SpeechRecognizer Error: %1$d</string>
+    <string name="speech_recognizer_error_results">SpeechRecognizer returned error code: %1$d</string>
+    <string name="speech_recognizer_result">SpeechRecognizer Result:\n%1$s</string>
+    <string name="speech_recognizer_partial">SpeechRecognizer Partial:\n%1$s</string>
 </resources>

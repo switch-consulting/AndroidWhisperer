@@ -1,3 +1,12 @@
 <resources>
     <string name="app_name">AndroidWhisperer</string>
+    <string name="whisper_prompt_default">Speak now</string>
+    <string name="whisper_status_listening">Listening…</string>
+    <string name="whisper_status_initializing">Initializing Whisper model…</string>
+    <string name="whisper_status_downloading">Downloading model (%1$d%%)…</string>
+    <string name="whisper_status_processing">Transcribing audio…</string>
+    <string name="whisper_status_error">Error: %1$s</string>
+    <string name="whisper_status_no_match">Didn’t catch that. Try speaking again.</string>
+    <string name="whisper_btn_cancel">Cancel</string>
+    <string name="whisper_mic_content_description">Microphone active</string>
 </resources>

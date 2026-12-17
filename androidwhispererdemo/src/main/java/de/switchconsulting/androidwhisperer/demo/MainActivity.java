@@ -33,6 +33,8 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
@@ -90,6 +92,20 @@ public class MainActivity extends AppCompatActivity {
     private boolean isRecording = false;
     private SpeechRecognizer speechRecognizer;
 
+    private final ActivityResultLauncher<Intent> voiceRecognizeLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                    ArrayList<String> matches = result.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                    if (matches != null && !matches.isEmpty()) {
+                        tvResults.setText(getString(R.string.voice_intent_result, matches.get(0)));
+                        tvStatus.setText(R.string.status_ready);
+                    }
+                } else {
+                    tvStatus.setText(R.string.status_ready);
+                    tvResults.setText(R.string.voice_intent_canceled);
+                }
+            });
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -104,6 +120,7 @@ public class MainActivity extends AppCompatActivity {
         tvDownloadProgress = findViewById(R.id.tvDownloadProgress);
         btnRecord = findViewById(R.id.btnRecord);
         Button btnSpeechService = findViewById(R.id.btnSpeechService);
+        Button btnVoiceIntent = findViewById(R.id.btnVoiceIntent);
         tvStatus = findViewById(R.id.tvStatus);
         tvResults = findViewById(R.id.tvResults);
 
@@ -122,6 +139,7 @@ public class MainActivity extends AppCompatActivity {
         });
 
         btnSpeechService.setOnClickListener(v -> startSpeechRecognizerService());
+        btnVoiceIntent.setOnClickListener(v -> startVoiceRecognizeActivity());
     }
 
     private void setupLanguageSpinner() {
@@ -447,13 +465,13 @@ public class MainActivity extends AppCompatActivity {
             speechRecognizer.setRecognitionListener(new RecognitionListener() {
                 @Override
                 public void onReadyForSpeech(Bundle params) {
-                    tvStatus.setText("SpeechRecognizer: Ready");
+                    tvStatus.setText(R.string.speech_recognizer_ready);
                 }
 
                 @Override
                 public void onBeginningOfSpeech() {
-                    tvStatus.setText("SpeechRecognizer: Listening...");
-                    tvResults.setText("SpeechRecognizer listening...");
+                    tvStatus.setText(R.string.speech_recognizer_listening);
+                    tvResults.setText(R.string.speech_recognizer_listening_results);
                 }
 
                 @Override
@@ -466,14 +484,14 @@ public class MainActivity extends AppCompatActivity {
 
                 @Override
                 public void onEndOfSpeech() {
-                    tvStatus.setText("SpeechRecognizer: Processing...");
-                    tvResults.setText("SpeechRecognizer processing audio...");
+                    tvStatus.setText(R.string.speech_recognizer_processing);
+                    tvResults.setText(R.string.speech_recognizer_processing_audio);
                 }
 
                 @Override
                 public void onError(int error) {
-                    tvStatus.setText("SpeechRecognizer Error: " + error);
-                    tvResults.setText("SpeechRecognizer returned error code: " + error);
+                    tvStatus.setText(getString(R.string.speech_recognizer_error, error));
+                    tvResults.setText(getString(R.string.speech_recognizer_error_results, error));
                 }
 
                 @Override
@@ -481,7 +499,7 @@ public class MainActivity extends AppCompatActivity {
                     tvStatus.setText(R.string.status_ready);
                     ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     if (matches != null && !matches.isEmpty()) {
-                        tvResults.setText("SpeechRecognizer Result:\n" + matches.get(0));
+                        tvResults.setText(getString(R.string.speech_recognizer_result, matches.get(0)));
                     }
                 }
 
@@ -489,7 +507,7 @@ public class MainActivity extends AppCompatActivity {
                 public void onPartialResults(Bundle partialResults) {
                     ArrayList<String> matches = partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     if (matches != null && !matches.isEmpty()) {
-                        tvResults.setText("SpeechRecognizer Partial:\n" + matches.get(0));
+                        tvResults.setText(getString(R.string.speech_recognizer_partial, matches.get(0)));
                     }
                 }
 
@@ -506,6 +524,17 @@ public class MainActivity extends AppCompatActivity {
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, selectedLocale.toLanguageTag());
         }
         speechRecognizer.startListening(intent);
+    }
+
+    private void startVoiceRecognizeActivity() {
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Say something for AndroidWhisperer...");
+        intent.putExtra(WhisperRecognitionService.EXTRA_MODEL, selectedModel.getVariant());
+        if (selectedLocale != null) {
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, selectedLocale.toLanguageTag());
+        }
+        voiceRecognizeLauncher.launch(intent);
     }
 
     @Override
